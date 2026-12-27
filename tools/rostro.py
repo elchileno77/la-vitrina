@@ -71,15 +71,16 @@ if __name__ == "__main__":
     sube = y - (by + 12 + (X - 25) * .62); tinta(np.exp(-(sube / 9) ** 2) * paso(26, 48, X) * paso(90, 66, X), (.965, .945, .935))
     tinta(paso(50, 74, X) * paso(O[1] + 5, O[1] + 40, y), (.97, .955, .95)); tinta(bulto(A, (0, by - 17, nz - 14), (15, 4.5, 40)), (.88, .83, .81)); tinta(bulto(A, (0, by - 31, nz - 14), (11, 8, 40)), (1.05, 1.03, 1.02))
     tinta(bulto(A, (O[0], O[1] - 12, O[2]), (17, 6, 40)), (1.06, 1.055, 1.05)); tinta(bulto(A, (3.2, by + 14, nz - 8), (1.4, 6, 30)), (1.05, 1.04, 1.03)); tinta(bulto(A, (0, by + 14, nz - 8), (1.6, 6, 30)), (.95, .92, .91))
+    tinta(paso(O[1] + 18, O[1] + 40, y), (1.01, 1.005, .965)); tinta(paso(by - 6, by - 34, y) * paso(6, 30, X), (.965, .985, 1.01)); tinta(bulto(A, (12, punta[1] - 3, nz - 16), (7, 8, 16)), (1.0, .96, .955))
     # Sangre: mejillas, punta de la nariz y mentón apenas más rosados.
     for q1, r1, k1 in (((38, O[1] - 27, nz - 32), (20, 16, 50), .9), ((0, punta[1], nz), (9, 8, 20), .6), ((0, by - 32, nz - 14), (13, 9, 40), .5)): tinta(bulto(A, q1, r1) * k1, (1.01, .945, .95))
     # --- De la foto solo se rescata el detalle fino, promediando los dos lados; lo borroso y las manchas se van.
     g = np.asarray(Image.open(P / "piel_mujer_0.jpg").convert("L"), np.float32) / 255; w = g.shape[0]; g = np.asarray(imagen(g).crop((int(X0 * w), int(Y0 * w), int((X0 + T) * w), int((Y0 + T) * w))).transpose(Image.ROTATE_270).resize((N, N), Image.LANCZOS), np.float32) / 255
-    fino = np.clip(g / np.maximum(borroso(g, 14), .05), .5, 1.3); dojo = lejos(A, ojo); dboca = lejos(A, boca); quieto = paso(3, 9, dojo) * paso(12, 17, dboca); s *= (1 + (fino - 1) * (.40 * quieto))[..., None]
+    fino = np.clip(g / np.maximum(borroso(g, 20), .05), .6, 1.25); dojo = lejos(A, ojo); dboca = lejos(A, boca); quieto = paso(3, 9, dojo) * paso(12, 17, dboca); s *= (1 + (fino - 1) * (.85 * quieto))[..., None]
     for t, k in ((9, .012), (34, .014), (120, .022)): r = ruido(t, az); s *= 1 + r[..., None] * k * np.array([1.2, 2.0, 2.0])
     # --- Párpado: pliegue, borde húmedo y sombra suave de las pestañas.
     arriba = paso(-1, 3, y - np.interp(X, [dentro_x, O[0], fuera_x], [oc[oc[:, 0].argmin(), 1], O[1], oc[oc[:, 0].argmax(), 1]])); largo = paso(dentro_x - 5, dentro_x + 5, X) * paso(fuera_x + 13, fuera_x + 3, X)
-    tinta(np.exp(-((dojo - 11.5) / 1.5) ** 2) * arriba * largo, (.80, .72, .69)); tinta(np.exp(-(dojo / 3.2) ** 2), (.72, .58, .56)); tinta(np.exp(-((dojo - 9) / 2.2) ** 2) * (1 - arriba) * largo, (.95, .92, .91))
+    tinta(np.exp(-((dojo - 11.5) / 1.5) ** 2) * arriba * largo, (.80, .72, .69)); tinta(np.exp(-(dojo / 2.6) ** 2), (.80, .62, .60)); tinta(np.exp(-((dojo - 9) / 2.2) ** 2) * (1 - arriba) * largo, (.95, .92, .91))
     # --- Labios: borde parejo, pliegues finos, arco de cupido y volumen.
     sd = np.asarray(Image.open(P / "maquillaje_mujer.png").getchannel(0), np.float32) / 255; w = sd.shape[0]; sd = np.asarray(imagen(sd).crop((int(X0 * w), int(Y0 * w), int((X0 + T) * w), int((Y0 + T) * w))).transpose(Image.ROTATE_270).resize((N, N), Image.BICUBIC), np.float32) / 255; sd = borroso(sd, 2); labio = paso(.47, .56, sd)
     ang = np.arctan2(x, np.abs(y - by) + 16); az2 = np.interp(ang * 60 + 60, np.arange(160), az.random(160)) - .5; az3 = np.interp(ang * 150 + 200, np.arange(420), az.random(420)) - .5; surco = (az2 * .16 + az3 * .13) * paso(.5, .62, sd)

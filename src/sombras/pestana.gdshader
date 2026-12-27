@@ -17,6 +17,6 @@ void vertex() {
 void fragment() {
 	vec4 t = texture(vello, UV);
 	ALBEDO = t.rgb * color.rgb;
-	ALPHA = t.a * mix(0.32, 0.88, de_arriba);
+	ALPHA = t.a * mix(0.22, 0.74, de_arriba);
 	ROUGHNESS = 1.0;
 }

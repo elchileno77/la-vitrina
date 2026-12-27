@@ -181,8 +181,11 @@ static func _rostro(n: String, a_: Dictionary, pelo: Mesh = null) -> ArrayMesh:
 	for k: String in AFINA:
 		var c := "cara%d" % (Caras.RASGOS.find(k) + 1)
 		pesos[c] = clampf(pesos[c] + AFINA[k], -1.6, 1.8)
+	var propio := _caracter(cara)
+	for k: String in propio.rasgos:
+		pesos["cara%d" % (Caras.RASGOS.find(k) + 1)] += propio.rasgos[k]
 	pesos["labios"] = 0.15 * volumen
-	pesos["sonrisa"] = 0.17
+	pesos["sonrisa"] = propio.sonrisa
 	for f: Array in _claves[n].formas:
 		var w: float = pesos.get(f[0], 0.0)
 		if absf(w) < 0.01:
@@ -195,8 +198,9 @@ static func _rostro(n: String, a_: Dictionary, pelo: Mesh = null) -> ArrayMesh:
 	for i in nor.size():
 		nor[i] = nor[i].normalized()
 	if n == "cabeza":
-		_perfilar(v, nor)
-		_respingar(v, nor)
+		_perfilar(v, nor, propio.ovalo)
+		_respingar(v, nor, propio)
+		_tallar(v, propio)
 		var col: PackedColorArray = a[Mesh.ARRAY_COLOR]
 		var cerca := _raiz_de(a_.pelo, pelo, a[Mesh.ARRAY_VERTEX], a[Mesh.ARRAY_INDEX])
 		for i in cerca.size():
@@ -236,9 +240,9 @@ static func _entra(y: float) -> float:
 	return 0.0
 
 
-static func _perfilar(v: PackedVector3Array, nor: PackedVector3Array) -> void:
+static func _perfilar(v: PackedVector3Array, nor: PackedVector3Array, cuanto := 1.0) -> void:
 	for i in v.size():
-		var k := _entra(v[i].y)
+		var k := _entra(v[i].y) * cuanto
 		var ancho := absf(v[i].x)
 		if k == 0.0 or ancho < 0.020 or ancho > 0.115 or v[i].z < -0.02:
 			continue
@@ -248,28 +252,76 @@ static func _perfilar(v: PackedVector3Array, nor: PackedVector3Array) -> void:
 		v[i].x -= signf(v[i].x) * k * d
 
 
-## Nariz más corta, fina y con menos punta. Se guía por la punta de cada cara, así sirve para todas.
-## Cuánto entra la punta, cuánto se angosta, cuánto sube entera y cuánto sube el tabique.
-const NARIZ: Array[float] = [0.12, 0.0, 0.0, 0.0006]
+## Lo que hace distinta a cada una: siempre igual para el mismo número de cara.
+static var _caracteres: Dictionary = {}
 
 
-static func _respingar(v: PackedVector3Array, nor: PackedVector3Array) -> void:
+static func _caracter(cara: int) -> Dictionary:
+	if _caracteres.has(cara):
+		return _caracteres[cara]
+	var az := RandomNumberGenerator.new()
+	az.seed = 7919 * (cara + 3)
+	var de := func(a: float, b: float) -> float: return az.randf_range(a, b)
+	_caracteres[cara] = {
+		rasgos = {ojos_grandes = de.call(-0.10, 0.65), ojos_rasgados = de.call(-0.60, 0.50), ojos_separados = de.call(-0.50, 0.50), ceja_alta = de.call(-0.60, 0.50), pomulos = de.call(-0.45, 0.55), mejillas = de.call(-0.35, 0.45)},
+		nariz_sale = de.call(0.04, 0.20), nariz_ancho = de.call(-0.10, 0.08) + 0.10 * Caras.RECETAS[cara][0], nariz_sube = de.call(-0.0015, 0.0025),
+		ovalo = de.call(0.60, 1.60), corta = de.call(0.02, 0.13), quijada = de.call(-0.05, 0.09), frente = de.call(-0.03, 0.04),
+		parpado = de.call(0.02, 0.20), sonrisa = de.call(0.02, 0.32), menton = de.call(-0.0045, 0.0035),
+		boca_ancho = de.call(-0.13, 0.02), labio = de.call(0.12, 0.34) - 0.10 * Caras.RECETAS[cara][0], boca_sube = de.call(0.0010, 0.0034),
+	}
+	return _caracteres[cara]
+
+
+static func _punta(v: PackedVector3Array) -> Vector3:
 	var punta := Vector3(0, 0, -9)
 	for p: Vector3 in v:
 		if absf(p.x) < 0.004 and p.y > 1.765 and p.y < 1.803 and p.z > punta.z:
 			punta = p
+	return punta
+
+
+## Boca más fina y cerca de la nariz, mentón de largo propio y cuello esbelto.
+static func _tallar(v: PackedVector3Array, propio: Dictionary) -> void:
+	var punta := _punta(v)
+	var boca := punta.y - 0.0355
+	for i in v.size():
+		var y := v[i].y
+		var ancho := absf(v[i].x)
+		if ancho < 0.115 and v[i].z > -0.02:
+			var de_frente := smoothstep(-0.02, 0.04, v[i].z)
+			# Largo de la mitad de abajo y ancho de mandíbula y frente: lo que más separa una cara de otra.
+			v[i].x *= 1.0 - propio.quijada * de_frente * smoothstep(0.022, 0.050, ancho) * smoothstep(-0.075, -0.035, y - boca) * (1.0 - smoothstep(-0.010, 0.030, y - boca))
+			v[i].x *= 1.0 + propio.frente * de_frente * smoothstep(0.022, 0.050, ancho) * smoothstep(0.075, 0.110, y - boca) * (1.0 - smoothstep(0.120, 0.150, y - boca))
+			var sube: float = propio.corta * de_frente * minf(maxf(punta.y - 0.010 - y, 0.0), 0.070) * smoothstep(-0.130, -0.075, y - boca)
+			v[i].y += sube
+			y = v[i].y - sube
+		if v[i].z > 0.06 and y > boca - 0.075 and y < boca + 0.030:
+			var d := y - boca
+			var m := (1.0 - smoothstep(0.026, 0.044, ancho)) * smoothstep(-0.030, -0.013, d) * (1.0 - smoothstep(0.009, 0.024, d))
+			v[i].y += propio.boca_sube * m - d * propio.labio * m
+			v[i].x *= 1.0 + propio.boca_ancho * m
+			# Menton: se estira o acorta desde debajo del labio.
+			v[i].y += propio.menton * (1.0 - smoothstep(-0.050, -0.016, d)) * smoothstep(-0.075, -0.055, d) * smoothstep(0.06, 0.10, v[i].z)
+		var cuello := smoothstep(1.56, 1.62, y) * (1.0 - smoothstep(1.68, 1.73, y))
+		if cuello > 0.0 and ancho < 0.09:
+			v[i].x *= 1.0 - 0.10 * cuello
+
+
+## Nariz más corta y con menos punta. Se guía por la punta de cada cara, así sirve para todas.
+static func _respingar(v: PackedVector3Array, nor: PackedVector3Array, propio: Dictionary) -> void:
+	var punta := _punta(v)
 	for i in v.size():
 		var d := v[i] - punta
 		if absf(v[i].x) > 0.026 or d.y < -0.018 or d.y > 0.040 or d.z < -0.045:
 			continue
 		var m := (1.0 - smoothstep(0.013, 0.026, absf(v[i].x))) * smoothstep(-0.018, -0.008, d.y) * (1.0 - smoothstep(0.010, 0.040, d.y))
-		var sale := NARIZ[0] * m
-		var angosta := NARIZ[1] * m
+		var sale: float = propio.nariz_sale * m
+		var angosta: float = -propio.nariz_ancho * m
 		v[i].z -= maxf(d.z + 0.026, 0.0) * sale
 		v[i].x *= 1.0 - angosta
 		# El tabique colgaba en punta entre las aletas: sube, y la base queda redonda.
 		var centro := 1.0 - smoothstep(0.002, 0.009, absf(v[i].x))
-		v[i].y += NARIZ[2] * m + NARIZ[3] * m * centro * (1.0 - smoothstep(-0.004, 0.006, d.y))
+		v[i].y += propio.nariz_sube * m + 0.0006 * m * centro * (1.0 - smoothstep(-0.004, 0.006, d.y))
 		nor[i] = Vector3(nor[i].x / (1.0 - angosta), nor[i].y, nor[i].z / (1.0 - sale)).normalized()
 
 
@@ -745,10 +797,6 @@ func _process(delta: float) -> void:
 	_esq.scale = Vector3(1.0 + r, 1.0 - r, 1.0 + r)
 
 
-## Cuánto baja el párpado en reposo: tapa el borde de arriba del iris; sin esto la mirada queda de susto.
-const PARPADO_QUIETO := 0.24
-
-
 ## Parpadea cada tanto y mueve la mirada a saltitos, como cualquiera.
 func _ojear(delta: float) -> void:
 	_parpado -= delta
@@ -765,7 +813,7 @@ func _ojear(delta: float) -> void:
 	_mira = _mira.lerp(_mira_va, 1.0 - exp(-30.0 * delta))
 	var g: Quaternion = _esq.get_bone_global_pose(_hueso.Head).basis.get_rotation_quaternion() * _reposo("Head").basis.get_rotation_quaternion().inverse()
 	for m: ShaderMaterial in [_piel, _pestana]:
-		m.set_shader_parameter("parpadeo", lerpf(PARPADO_QUIETO, 1.0, cierra))
+		m.set_shader_parameter("parpadeo", lerpf(_caracter(aspecto.cara).parpado, 1.0, cierra))
 		m.set_shader_parameter("giro", Vector4(g.x, g.y, g.z, g.w))
 	_ojos.set_shader_parameter("mirada", _mira)
 

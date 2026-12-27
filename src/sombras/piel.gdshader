@@ -82,7 +82,7 @@ void fragment() {
 	// La piel viva no es de un solo color: manchas suaves, sangre en las mejillas y poros.
 	float m1 = ruido(UV * 46.0) - 0.5;
 	float m2 = ruido(UV * 150.0 + 7.0) - 0.5;
-	c *= vec3(1.0) + (vec3(0.07, 0.11, 0.11) * m1 + vec3(0.05, 0.07, 0.08) * m2) * mix(1.0, 0.25, w_cara);
+	c *= vec3(1.0) + (vec3(0.07, 0.11, 0.11) * m1 + vec3(0.05, 0.07, 0.08) * m2) * mix(1.0, 0.45, w_cara);
 	c *= mix(vec3(1.0), vec3(1.05, 0.86, 0.85), q0.b * 0.55);
 	vec3 q = texture(maquillaje, UV).rgb;
 	// R guarda la distancia al borde del labio (0,5 = borde): el contorno sale parejo de cerca y de lejos.
@@ -113,7 +113,7 @@ void fragment() {
 	vec4 p1 = texture(poros, UV * 15.0);
 	vec4 p2 = texture(poros, UV.yx * 9.3 + 0.37);
 	float zona = mix(1.0, 0.65, q0.b);
-	vec2 g = ((p1.rg - 0.5) + (p2.gr - 0.5) * 0.7) * mix(zona, 0.35, q.r) * mix(1.0, 0.55, w_cara);
+	vec2 g = ((p1.rg - 0.5) + (p2.gr - 0.5) * 0.7) * mix(zona, 0.35, q.r) * mix(1.0, 0.85, w_cara);
 	vec3 px = dFdx(VERTEX); vec3 py = dFdy(VERTEX); vec2 ux = dFdx(UV); vec2 uy = dFdy(UV);
 	vec3 a = cross(py, n); vec3 b2 = cross(n, px);
 	vec3 t = a * ux.x + b2 * uy.x; vec3 bt = a * ux.y + b2 * uy.y;
@@ -123,6 +123,7 @@ void fragment() {
 	// En el fondo del poro hay menos luz y más sangre.
 	c *= mix(vec3(0.88, 0.80, 0.78), vec3(1.01), mix(hondo, 1.0, max(q.r * 0.6, 0.72)));
 	aceite = clamp(mix(0.62, p1.a * 1.1 + p2.a * 0.4, 0.35), 0.0, 1.4) * mix(1.0, 0.55, q0.b);
+	aceite *= mix(1.0, clamp(0.75 + (dot(textureLod(rostro, ur, 5.0).rgb, vec3(0.333)) - 0.47) * 7.0, 0.55, 1.7), w_cara);
 	aceite *= mix(0.5, 1.0, smoothstep(0.02, 0.22, dot(c, vec3(0.3, 0.59, 0.11))));  // En piel oscura el mismo brillo se ve como mancha.
 	boca = q.r;
 	// En lo hundido la luz rebota en la propia piel y sale rojiza.
@@ -130,7 +131,8 @@ void fragment() {
 	// El ambiente llega más de arriba que de abajo: sin esto la cara queda plana.
 	AO = s * mix(0.42, 1.0, smoothstep(-0.9, 0.8, dot(n, normalize(cielo))));
 	float b = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
-	EMISSION = c * vec3(0.10, 0.05, 0.04) * b;
+	// Pelusa: en el borde la piel toma luz del ambiente y no se corta como plástico.
+	EMISSION = c * vec3(0.10, 0.05, 0.04) * b + vec3(0.050, 0.042, 0.040) * pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 4.0) * s;
 	ROUGHNESS = mix(mix(0.52, mix(0.75, 0.10, acabado), q.r * max(labios.a, acabado * 0.7)), 0.18, smoothstep(0.3, 0.6, d.r) * unas.a);
 	SPECULAR = mix(0.42, mix(0.2, 0.75, acabado), q.r);
 }
@@ -144,13 +146,13 @@ float lobulo(float nh, float r) {
 void light() {
 	float nl = dot(NORMAL, LIGHT);
 	// La luz da la vuelta en el borde de la sombra, y el rojo llega más lejos.
-	vec3 w = vec3(0.34, 0.15, 0.09);
+	vec3 w = vec3(0.30, 0.11, 0.06);
 	vec3 dif = clamp((vec3(nl) + w) / ((1.0 + w) * (1.0 + w)), 0.0, 1.0);
 	DIFFUSE_LIGHT += dif * ATTENUATION * LIGHT_COLOR / PI;
 	vec3 h = normalize(LIGHT + VIEW);
 	float nh = clamp(dot(NORMAL, h), 0.0, 1.0);
 	float fr = 0.028 + 0.972 * pow(1.0 - clamp(dot(VIEW, h), 0.0, 1.0), 5.0);
-	float piel_b = (lobulo(nh, 0.58) * 0.75 + lobulo(nh, 0.36) * 0.25 * aceite) * max(aceite, 0.0);
+	float piel_b = (lobulo(nh, 0.56) * 0.85 + lobulo(nh, 0.34) * 0.42 * aceite) * max(aceite, 0.0);
 	float labio_b = lobulo(nh, mix(0.62, 0.24, acabado)) * mix(0.6, 1.3, acabado);
 	SPECULAR_LIGHT += mix(piel_b, labio_b, boca) * fr * 0.25 * clamp(nl, 0.0, 1.0) * 4.0 * ATTENUATION * LIGHT_COLOR / PI;
 }
