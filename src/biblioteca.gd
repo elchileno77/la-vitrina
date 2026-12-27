@@ -1,5 +1,5 @@
 extends RefCounted
-## Biblioteca de cortes, lentes y colores. Cada paquete es un .zip con ficha.json y, si trae malla, mujer.glb u hombre.glb y hebras.png.
+## Biblioteca de cortes, lentes y colores. Cada paquete es un .zip con ficha.json y, si trae malla, mujer.glb y hebras.png.
 ## Los del juego están en res://biblioteca; los que carga la persona, en user://biblioteca. Formato en docs/BIBLIOTECA.md.
 
 const Aspecto = preload("res://src/nucleo/aspecto.gd")
@@ -36,15 +36,15 @@ static func leer() -> void:
 	fichas.clear()
 	for f: Dictionary in orden:
 		fichas[f.id] = f
-	Aspecto.pelos = [{}, {}]
-	Aspecto.lentes = [{}, {}]
+	Aspecto.pelos = [{}]
+	Aspecto.lentes = [{}]
 	Aspecto.colores = {}
 	for f: Dictionary in orden:
 		if f.tipo == "colores":
 			for r: String in [f.rasgo, "color_mechas"] if f.rasgo == "color_pelo" else [f.rasgo]:
 				Aspecto.colores[r] = Aspecto.colores.get(r, []) + f.colores
 		else:
-			for g in 2:
+			for g in Aspecto.GENEROS.size():
 				if Aspecto.GENEROS[g] in f.para:
 					(Aspecto.pelos if f.tipo == "peinado" else Aspecto.lentes)[g][f.id] = f.nombre
 	for i in 3:
@@ -76,9 +76,8 @@ static func _ficha(ruta: String) -> Dictionary:
 		return f
 	if f.get("para") is not Array or f.para.is_empty():
 		return {error = "la ficha no dice para quién es"}
-	for g: Variant in f.para:
-		if g not in Aspecto.GENEROS or "%s.glb" % g not in hay:
-			return {error = "le falta el modelo de %s" % g}
+	if "mujer" not in f.para or "mujer.glb" not in hay:
+		return {error = "le falta el modelo de mujer"}
 	if "hebras.png" not in hay:
 		return {error = "le falta la textura"}
 	return f

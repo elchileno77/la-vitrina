@@ -61,19 +61,16 @@ func _probar() -> void:
 	quit(mini(fallas, 1))
 
 
-## Todas las opciones del camarín, en mujer y hombre: cada una debe tener su malla.
+## Todas las opciones del camarín, cada una debe tener su malla.
 func _camarin(j: Node) -> void:
 	var Aspecto := load("res://src/nucleo/aspecto.gd")
 	var Progreso := load("res://src/nucleo/progreso.gd")
 	j.ir_camarin()
 	ok(j.estado == j.Estado.CAMARIN, "abre el camarín")
-	for g in 2:
-		j.elegir_rasgo("genero", g)
+	for g in 1:
 		for p in j.CAMARIN.size():
 			j.ver_pestana(p)
 			for rasgo: String in j.CAMARIN[p][2]:
-				if rasgo == "genero":
-					continue
 				for o: Array in j._opciones(rasgo, Progreso.modelos[0]):
 					j.elegir_rasgo(rasgo, o[0])
 					var persona: Node3D = j.escena.persona
@@ -124,7 +121,6 @@ func _biblioteca(j: Node) -> void:
 	f.store_string("no soy un zip")
 	f.close()
 	var antes: int = B.fichas.size()
-	j.elegir_rasgo("genero", 0)
 	j.cargar_paquetes(PackedStringArray([t + "corte.zip", t + "labios.zip"]))
 	ok(B.fichas.size() == antes + 2, "carga dos paquetes de una vez")
 	j.elegir_rasgo("pelo", "mi_corte")

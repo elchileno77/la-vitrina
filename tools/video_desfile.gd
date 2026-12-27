@@ -11,7 +11,8 @@ func _initialize() -> void:
 	j.abrir(int(a[0]) - 1)
 	var sol: Array = j.niveles[int(a[0]) - 1].solucion
 	for p: Array in sol:
-		j.partida.coser(p[0], p[1], 60)
+		if p[0] != "":
+			j.partida.coser(p[0], p[1], 60)
 	j.escena.persona.vestir_todo(sol)
 	j.desfilar()
 	await create_timer(9.5).timeout

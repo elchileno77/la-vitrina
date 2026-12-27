@@ -1,13 +1,13 @@
 extends RefCounted
 ## Cómo se ve cada modelo: cara, piel, peinado, maquillaje y joyas. Solo datos; no conoce nodos.
 
-enum { MUJER, HOMBRE }
-const GENEROS: Array[String] = ["mujer", "hombre"]
+const Caras = preload("res://src/nucleo/caras.gd")
+const GENEROS: Array[String] = ["mujer"]
 ## Sin pelo siempre se puede: es lo que queda si se quitan todos los cortes.
 const SIN_PELO := "rapado"
 ## Lo que hay en la biblioteca (lo llena src/biblioteca.gd). pelos y lentes: id → nombre, por género; colores: rasgo → lista.
-static var pelos: Array[Dictionary] = [{}, {}]
-static var lentes: Array[Dictionary] = [{}, {}]
+static var pelos: Array[Dictionary] = [{}]
+static var lentes: Array[Dictionary] = [{}]
 static var colores := {}
 const COLOR_PELO: Array[Color] = [Color("#17110f"), Color("#3b2215"), Color("#6b3d1f"), Color("#a5652c"), Color("#d2a45c"), Color("#9c3a1a"), Color("#9a9692"), Color("#b0406f"), Color("#3f5f9e"), Color("#efe3c8"), Color("#c2ad8a"), Color("#5a1426"), Color("#eba6bd"), Color("#a58fd0"), Color("#3f9a94"), Color("#dfe3ea")]
 ## El primer color de cada paleta, transparente, significa «sin maquillaje».
@@ -17,16 +17,22 @@ const RUBOR: Array[Color] = [Color("#00000000"), Color("#ff9d8a90"), Color("#ff7
 const UNAS: Array[Color] = [Color("#00000000"), Color("#f0c9bdff"), Color("#c01f38ff"), Color("#5b1230ff"), Color("#efe9e2ff"), Color("#1d1a22ff"), Color("#2f8f8aff"), Color("#d9a63cff"), Color("#e889a8ff"), Color("#a994d8ff"), Color("#7fb2e0ff"), Color("#b9b9c4ff")]
 const MUESTRA_PIEL: Array[Color] = [Color("#e3bba2"), Color("#c98a5f"), Color("#d8ab86"), Color("#6b432e")]
 const MUESTRA_OJOS: Array[Color] = [Color("#5a2d16"), Color("#5c7a45"), Color("#4a7fb0"), Color("#8a939b"), Color("#a06a35"), Color("#3f8f8c"), Color("#28467c"), Color("#a9cbe0")]
+## Formas que se cambian por separado, encima de cualquier rostro. La primera, vacía, deja la del rostro elegido.
+const FORMAS := {
+	forma_ojos = [["Del rostro", {}], ["Grandes", {ojos_grandes = 1.0, ojos_abiertos = 0.5, ojos_rasgados = 0.0}], ["Almendra", {ojos_grandes = 0.3, ojos_abiertos = 0.0, ojos_rasgados = 0.7}], ["Rasgados", {ojos_grandes = 0.0, ojos_abiertos = -0.2, ojos_rasgados = 1.3}], ["Redondos", {ojos_grandes = 0.5, ojos_abiertos = 1.0, ojos_rasgados = -0.3}], ["Felinos", {ojos_grandes = 0.6, ojos_abiertos = 0.2, ojos_rasgados = 1.5, ceja_arqueada = 0.4}], ["Juntos", {ojos_separados = -0.8}], ["Separados", {ojos_separados = 0.9}]],
+	forma_nariz = [["Del rostro", {}], ["Fina", {nariz_fina = 1.0, nariz_corta = 0.2, nariz_griega = 0.0}], ["Respingada", {nariz_fina = 0.5, nariz_corta = 1.1, nariz_griega = -0.4}], ["Recta", {nariz_fina = 0.4, nariz_corta = 0.0, nariz_griega = 0.7}], ["Chica", {nariz_fina = 0.7, nariz_corta = 0.7, nariz_griega = 0.0}], ["Larga", {nariz_fina = 0.4, nariz_corta = -0.6, nariz_griega = 0.2}], ["Ancha", {nariz_fina = -0.8, nariz_corta = 0.2, nariz_griega = 0.0}]],
+	forma_boca = [["Del rostro", {}], ["Llena", {labio_alto = 0.7, labio_bajo = 0.9}], ["Delicada", {labio_alto = -0.4, labio_bajo = -0.3, boca_ancha = -0.3}], ["Ancha", {boca_ancha = 1.0, labio_alto = 0.0, labio_bajo = 0.2}], ["Chica", {boca_ancha = -0.7, labio_alto = 0.2, labio_bajo = 0.3}], ["Corazón", {boca_ancha = -0.4, labio_alto = 0.8, labio_bajo = 0.5}], ["Labio bajo", {labio_alto = -0.3, labio_bajo = 1.0}]],
+}
 ## Cuántas opciones hay de cada rasgo. «pelo» se guarda con su id; lo que viene de la biblioteca también es texto.
 const OPCIONES := {
-	genero = 2, cara = 4, piel = 4, color_pelo = 16, mechas = 4, color_mechas = 16, cejas = 4, pestanas = 4, ojos = 8,
+	genero = 1, cara = 50, piel = 4, color_pelo = 16, mechas = 4, color_mechas = 16, cejas = 4, pestanas = 4, ojos = 8,
 	labios = 14, acabado = 3, volumen = 3, sombra = 10, rubor = 4, delineado = 2, unas = 12,
-	lentes = 3, aros = 2, collar = 2, guantes = 2, zapatos = 2,
+	lentes = 4, aros = 4, collar = 5, tiara = 2, pulsera = 4, cartera = 2, forma_ojos = 8, forma_nariz = 7, forma_boca = 7, guantes = 2, zapatos = 3,
 }
 const INICIALES := [
-	{genero = 0, cara = 0, piel = 0, pelo = "ondas", color_pelo = 1, mechas = 1, color_mechas = 4, cejas = 0, pestanas = 1, ojos = 1, labios = 8, acabado = 2, volumen = 1, sombra = 7, rubor = 1, delineado = 1, unas = 2, lentes = 0, aros = 1, collar = 1, guantes = 0, zapatos = 1},
-	{genero = 1, cara = 1, piel = 3, pelo = "degradado", color_pelo = 0, mechas = 0, color_mechas = 2, cejas = 1, pestanas = 0, ojos = 0, labios = 0, acabado = 0, volumen = 0, sombra = 0, rubor = 0, delineado = 0, unas = 0, lentes = 0, aros = 0, collar = 0, guantes = 0, zapatos = 0},
-	{genero = 0, cara = 2, piel = 2, pelo = "bob", color_pelo = 0, mechas = 0, color_mechas = 12, cejas = 1, pestanas = 2, ojos = 0, labios = 2, acabado = 1, volumen = 0, sombra = 1, rubor = 1, delineado = 1, unas = 1, lentes = 0, aros = 1, collar = 0, guantes = 0, zapatos = 0},
+	{genero = 0, cara = 0, piel = 0, pelo = "ondas", color_pelo = 1, mechas = 1, color_mechas = 4, cejas = 0, pestanas = 1, ojos = 1, labios = 8, acabado = 2, volumen = 1, sombra = 1, rubor = 1, delineado = 1, unas = 2, lentes = 0, aros = 2, collar = 1, tiara = 0, pulsera = 1, cartera = 0, forma_ojos = 0, forma_nariz = 0, forma_boca = 0, guantes = 0, zapatos = 2},
+	{genero = 0, cara = 1, piel = 3, pelo = "mono", color_pelo = 0, mechas = 0, color_mechas = 2, cejas = 1, pestanas = 1, ojos = 0, labios = 3, acabado = 1, volumen = 0, sombra = 2, rubor = 3, delineado = 1, unas = 7, lentes = 0, aros = 2, collar = 2, tiara = 0, pulsera = 1, cartera = 0, forma_ojos = 0, forma_nariz = 0, forma_boca = 0, guantes = 0, zapatos = 2},
+	{genero = 0, cara = 2, piel = 2, pelo = "lob", color_pelo = 0, mechas = 0, color_mechas = 12, cejas = 1, pestanas = 2, ojos = 0, labios = 2, acabado = 1, volumen = 0, sombra = 7, rubor = 1, delineado = 1, unas = 1, lentes = 0, aros = 3, collar = 3, tiara = 0, pulsera = 0, cartera = 0, forma_ojos = 0, forma_nariz = 0, forma_boca = 0, guantes = 0, zapatos = 2},
 ]
 
 
@@ -77,8 +83,11 @@ static func al_azar(modelo: int) -> Dictionary:
 	if randf() < 0.5:
 		a.color_pelo = randi() % 6
 		a.color_mechas = a.color_pelo + 1
-	if a.genero == HOMBRE:
-		for k: String in ["labios", "volumen", "acabado", "sombra", "rubor", "delineado", "unas", "aros", "collar"]:
+	# La piel suele ir con el rostro; tiara, lentes y cartera, solo a veces.
+	if randf() < 0.8:
+		a.piel = Caras.PIEL[a.cara]
+	for k: String in ["tiara", "lentes", "cartera", "forma_ojos", "forma_nariz", "forma_boca"]:
+		if randf() < 0.6:
 			a[k] = 0
 	a.guantes = 0
 	if not pelos[a.genero].is_empty():

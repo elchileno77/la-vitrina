@@ -82,6 +82,8 @@ func _jugar() -> void:
 	await tocar("Al taller")
 	await foto("taller")
 	for s: Array in juego.niveles[n].solucion:
+		if s[0] == "":
+			continue  # El vestido ya cubre lo de abajo.
 		await tocar(Reglas.PRENDAS[s[0]].nombre)
 		await tocar(Reglas.TELAS[s[1]].nombre)
 		await espera(0.35)
@@ -99,8 +101,8 @@ func _jugar() -> void:
 	ok(juego.estado == juego.Estado.RESULTADO, "llega al resultado")
 	ok(Progreso.estrellas.size() == (1 if n == 0 else 0), "guarda el avance")
 	await foto("resultado")
-	await tocar("Siguiente" if n < 19 else "Portada")
-	ok(juego.estado == (juego.Estado.ENCARGO if n < 19 else juego.Estado.PORTADA), "sigue al próximo encargo")
+	await tocar("Siguiente" if n < juego.niveles.size() - 1 else "Portada")
+	ok(juego.estado == (juego.Estado.ENCARGO if n < juego.niveles.size() - 1 else juego.Estado.PORTADA), "sigue al próximo encargo")
 	juego.ir_portada()
 	await espera(0.3)
 	if FileAccess.file_exists(Progreso.ruta):

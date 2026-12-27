@@ -16,23 +16,26 @@ func ok(v: bool, que: String) -> void:
 func _initialize() -> void:
 	await process_frame  # Sin la escena activa, los huesos no se actualizan.
 	load("res://src/biblioteca.gd").leer()
-	for g in 2:
-		for falda: bool in [false, true]:
-			_medir(g, falda)
+	for g in 1:
+		for ropa: String in ["", "falda", "gala", "vestido", "sirena", "alfombra", "baile", "tacos"]:
+			_medir(g, ropa)
 	print("Caminata: OK" if fallas == 0 else "Caminata: %d fallas" % fallas)
 	quit(1 if fallas else 0)
 
 
-func _medir(g: int, falda: bool) -> void:
+func _medir(g: int, ropa: String) -> void:
 	var a: Dictionary = Aspecto.iniciales()[0]
 	a.genero = g
+	a.zapatos = 2 if ropa == "tacos" else 1
 	a = Aspecto.sanar(a, 0)
 	var p := Persona.new(a)
 	root.add_child(p)
+	var falda := ropa not in ["", "tacos"]
 	if falda:
-		p.vestir(1, "falda")
+		p.vestir(1 if ropa == "falda" else 0, ropa)
+	var largo: float = p._faldon().get("paso", 1.0)
 	p.pose = Persona.Pose.CAMINAR
-	var quien := "%s%s" % [Aspecto.GENEROS[g], " con falda" if falda else ""]
+	var quien := "%s%s" % [Aspecto.GENEROS[g], " con " + ropa if ropa else ""]
 	var resbala := 0.0
 	var hondo := 1.0
 	var rodilla := [999.0, -999.0]
@@ -50,11 +53,10 @@ func _medir(g: int, falda: bool) -> void:
 		for l: String in ["Left", "Right"]:
 			# Punto de la suela bajo la bola del pie, donde se apoya.
 			var dedo: Vector3 = p._reposo(l + "ToeBase").origin
-			var bola: Vector3 = e.position + e.get_bone_global_pose(p._hueso[l + "Foot"]) * (p._reposo(l + "Foot").affine_inverse() * Vector3(dedo.x, 0, dedo.z)) + Vector3(0, 0, p.avance)
+			var bola: Vector3 = e.position + e.get_bone_global_pose(p._hueso[l + "Foot"]) * (p._reposo(l + "Foot").affine_inverse() * Vector3(dedo.x, -p._taco, dedo.z)) + Vector3(0, 0, p.avance)
 			var cad: Vector3 = e.get_bone_global_pose(p._hueso[l + "UpLeg"]).origin
 			var rod: Vector3 = e.get_bone_global_pose(p._hueso[l + "Leg"]).origin
 			var tob: Vector3 = e.get_bone_global_pose(p._hueso[l + "Foot"]).origin
-			var largo := 0.62 if falda else 1.0
 			var c := fposmod(p.avance / (Persona.ZANCADA * largo) + 0.30 + (0.0 if l == "Left" else 0.5), 1.0)
 			hondo = minf(hondo, bola.y)
 			if antes.has(l):

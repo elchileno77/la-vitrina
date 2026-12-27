@@ -3,21 +3,19 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dlavs1jxkc3ni"
-path.s3tc="res://.godot/imported/maquillaje_mujer.png-44c43d09dea775737d8da9262b977383.s3tc.ctex"
-path.etc2="res://.godot/imported/maquillaje_mujer.png-44c43d09dea775737d8da9262b977383.etc2.ctex"
+path="res://.godot/imported/maquillaje_mujer.png-44c43d09dea775737d8da9262b977383.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
-"vram_texture": true
+"vram_texture": false
 }
 
 [deps]
 
 source_file="res://assets/personas/maquillaje_mujer.png"
-dest_files=["res://.godot/imported/maquillaje_mujer.png-44c43d09dea775737d8da9262b977383.s3tc.ctex", "res://.godot/imported/maquillaje_mujer.png-44c43d09dea775737d8da9262b977383.etc2.ctex"]
+dest_files=["res://.godot/imported/maquillaje_mujer.png-44c43d09dea775737d8da9262b977383.ctex"]
 
 [params]
 
-compress/mode=2
+compress/mode=0
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

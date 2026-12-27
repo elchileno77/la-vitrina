@@ -20,16 +20,20 @@ func _initialize() -> void:
 	_novedades()
 	load("res://src/biblioteca.gd").leer()
 	var niveles: Array = JSON.parse_string(FileAccess.get_file_as_string("res://niveles.json"))
-	ok(niveles.size() == 20, "20 niveles")
+	ok(niveles.size() == 30, "30 niveles")
 	for n in niveles.size():
 		var nivel: Dictionary = niveles[n]
 		var p := Partida.new(nivel)
 		for s: Array in nivel.solucion:
+			if s[0] == "":
+				ok(p.con_vestido(), "nivel %d: solo falta lo de abajo si hay vestido" % (n + 1))
+				continue
 			ok(p.coser(s[0], s[1], 60), "nivel %d: se puede coser %s" % [n + 1, s])
 		ok(p.estrellas() == 3, "nivel %d: la solución da tres estrellas" % (n + 1))
 		ok(p.metros.values().all(func(m: int) -> bool: return m >= 0), "nivel %d: metros no negativos" % (n + 1))
 		ok(nivel.facilidad < 0.6, "nivel %d: no se gana solo" % (n + 1))
 	_partida(niveles[0])
+	_vestidos()
 	_corte()
 	_aspecto()
 	_progreso()
@@ -49,6 +53,18 @@ func _partida(nivel: Dictionary) -> void:
 	var bien := Reglas.puntos("abrigo", "lana", true, 90)
 	ok(bien == [1, 0, 0, 8], "tela doble en la parte destacada y bono de corte")
 	ok(Reglas.puntos("abrigo", "lana", false, 20) == [1, 0, 0, 4], "un corte malo resta")
+
+
+func _vestidos() -> void:
+	var nivel := {telas = {seda = 9}, prendas = [["vestido", "top"], ["short"], ["boina"]], destacada = 1, jurados = [[0, 1], [1, 1], [2, 1]]}
+	var p := Partida.new(nivel)
+	ok(p.coser("vestido", "seda", 60) and not p.coser("short", "seda", 60), "con vestido no va nada abajo")
+	ok(not p.completa() and p.coser("boina", "seda", 60) and p.completa(), "vestido y accesorio completan el atuendo")
+	ok(p.puntos_de(0)[0] == 6 and p.puntos_de(1) == [0, 0, 0, 0], "el vestido cuenta doble si se destaca lo de abajo")
+	p.descoser()
+	p.descoser()
+	ok(p.metros.seda == 9 and p.libre(1), "descoser el vestido libera las dos partes")
+	ok(p.coser("short", "seda", 60) and not p.coser("vestido", "seda", 60) and p.coser("top", "seda", 60), "con algo abajo no va vestido")
 
 
 func _corte() -> void:
@@ -80,10 +96,17 @@ func _seguir(c: PackedVector2Array, ruido: float) -> Corte:
 func _aspecto() -> void:
 	for m in 3:
 		ok(Aspecto.sanar(Aspecto.INICIALES[m], m) == Aspecto.INICIALES[m], "el aspecto inicial %d es válido" % m)
-		ok(Aspecto.sanar({cara = 99, piel = "x", pelo = "nada", ojos = 2.0}, m).ojos == 2, "corrige un aspecto dañado")
-		ok(Aspecto.sanar({cara = 99, pelo = "nada"}, m) == Aspecto.INICIALES[m], "lo inválido vuelve al inicial")
-	var h := Aspecto.sanar({genero = 1, pelo = "trenza"}, 0)
-	ok(Aspecto.pelos[1].has(h.pelo), "al cambiar de modelo, el peinado existe")
+		ok(Aspecto.sanar({cara = 999, piel = "x", pelo = "nada", ojos = 2.0}, m).ojos == 2, "corrige un aspecto dañado")
+		ok(Aspecto.sanar({cara = 999, pelo = "nada"}, m) == Aspecto.INICIALES[m], "lo inválido vuelve al inicial")
+	var h := Aspecto.sanar({genero = 1, cara = 1, pelo = "corto2"}, 1)
+	ok(h.genero == 0 and Aspecto.pelos[0].has(h.pelo), "un modelo hombre guardado pasa a mujer")
+	var C := Aspecto.Caras
+	ok(C.RECETAS.size() == Aspecto.OPCIONES.cara and C.PIEL.size() == C.RECETAS.size(), "hay una receta por cara")
+	for rasgo: String in Aspecto.FORMAS:
+		ok(Aspecto.FORMAS[rasgo].size() == Aspecto.OPCIONES[rasgo], "%s: una forma por opción" % rasgo)
+		for q: Array in Aspecto.FORMAS[rasgo]:
+			ok(q[1].keys().all(func(k: String) -> bool: return k in C.RASGOS), "%s %s usa rasgos que existen" % [rasgo, q[0]])
+	ok(C.RECETAS.all(func(q: Array) -> bool: return q.size() == C.RASGOS.size()), "cada receta trae todos los rasgos")
 	for n: String in ["labios", "sombra", "rubor", "unas", "color_pelo", "color_mechas", "piel", "ojos"]:
 		ok(Aspecto.paleta(n).size() == Aspecto.OPCIONES[n], "hay un color por opción de %s" % n)
 	for i in 50:

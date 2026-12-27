@@ -227,7 +227,8 @@ def iconos():
     e.view_settings.view_transform = "Standard"; w = bpy.data.worlds.new("w"); w.use_nodes = True; e.world = w; next(q for q in w.node_tree.nodes if q.type == "BACKGROUND").inputs[0].default_value = (.55, .5, .65, 1)
     l = bpy.data.lights.new("l", "AREA"); l.energy = 48; l.size = 1.5; lo = bpy.data.objects.new("l", l); e.collection.objects.link(lo); lo.location = (-1.4, -2, 3); lo.rotation_euler = (math.radians(45), 0, math.radians(-35))
     c = bpy.data.cameras.new("c"); c.type = "ORTHO"; co = bpy.data.objects.new("c", c); e.collection.objects.link(co); e.camera = co
-    ropa = "polera blusa chaqueta abrigo short pantalon campana falda sombrero boina bufanda capa".split()
+    ropa = "polera blusa chaqueta abrigo short pantalon campana falda sombrero boina bufanda capa top blazer minifalda vestido gala sirena alfombra baile coctel corse tubo tapado".split()
+    if "faltan" in MODOS: ropa = [r for r in ropa if not (RAIZ / f"assets/iconos/{r}.png").exists()]
     mallas = [o for o in bpy.data.objects if o.type == "MESH"]
     for r in ropa:
         for o in mallas: o.hide_render = o.name != r

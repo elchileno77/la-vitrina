@@ -118,13 +118,13 @@ func taller() -> void:
 
 
 func _iluminar(espejo: bool) -> void:
-	_suave.position = Vector3(0.5, 1.75, 1.9)
-	_suave.light_energy = 1.05 if espejo else 0.0
+	_suave.position = Vector3(0.25, 1.85, 2.3)
+	_suave.light_energy = 0.70 if espejo else 0.0
 	_sol.light_energy = 0.22 if espejo else 0.62
 	_foco.light_energy = 0.12 if espejo else 0.40
 
 
-## Camarín: zona 0 cara, 1 pies, 3 cuerpo entero, 2 manos.
+## Camarín: zona 0 cara, 1 zapatos, 3 cuerpo entero, 2 manos. El rostro siempre queda en el cuadro.
 func camarin(zona: int) -> void:
 	var y := persona.alto_cara()
 	persona.position = Vector3.ZERO
@@ -135,15 +135,17 @@ func camarin(zona: int) -> void:
 		3:
 			encuadrar(Vector3(0, 1.0, 7.9), Vector3(0, 0.20, 0))
 		1:
-			encuadrar(Vector3(0.7, 0.75, 2.5), Vector3(0, -0.10, 0))
+			encuadrar(Vector3(0.9, 0.95, 6.2), Vector3(0, 0.34, 0))
 		2:
-			encuadrar(Vector3(0.30, y * 0.56, 1.55), Vector3(0.16, y * 0.43, 0))
+			encuadrar(Vector3(0.35, y * 0.78, 2.9), Vector3(0.04, y * 0.62, 0))
 
 
 func encuadrar(lugar: Vector3, mira: Vector3, ya := false) -> void:
 	_lugar = lugar
 	_mira = mira
 	if ya:
+		# Sin esto la cámara sigue mirando a la pantalla anterior y corta la cabeza.
+		_mira_actual = mira
 		camara.position = lugar
 		camara.look_at_from_position(lugar, mira)
 

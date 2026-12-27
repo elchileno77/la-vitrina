@@ -67,7 +67,7 @@ func _sacar() -> void:
 	j._ui.visible = false
 	j.escena._iluminar(false)
 	var i := 0
-	for ropa: Array in [["polera", "short", "sombrero"], ["blusa", "falda", "boina"], ["abrigo", "pantalon", "bufanda"], ["chaqueta", "campana", "capa"]]:
+	for ropa: Array in [["polera", "short", "sombrero"], ["blusa", "falda", "boina"], ["abrigo", "pantalon", "bufanda"], ["chaqueta", "campana", "capa"], ["vestido", "", "sombrero"], ["gala", "", "capa"], ["top", "minifalda", "boina"], ["blazer", "pantalon", "sombrero"]]:
 		for m in 2:
 			var P := load("res://src/nucleo/progreso.gd")
 			j.escena.poner(P.modelos[m], [[ropa[0], "algodon"], [ropa[1], "mezclilla"], [ropa[2], "lana"]])

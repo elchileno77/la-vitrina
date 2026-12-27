@@ -20,13 +20,24 @@ func puede(prenda: String, tela: String) -> bool:
 
 func coser(prenda: String, tela: String, corte: int) -> bool:
 	var parte: int = Reglas.PRENDAS[prenda].parte
-	if not piezas[parte].is_empty() or not puede(prenda, tela) or prenda not in nivel.prendas[parte]:
+	if not libre(parte, prenda) or not puede(prenda, tela) or prenda not in nivel.prendas[parte]:
 		return false
 	if tela != "retazo":
 		metros[tela] -= int(Reglas.PRENDAS[prenda].metros)
 	piezas[parte] = {prenda = prenda, tela = tela, corte = corte}
 	historial.append(parte)
 	return true
+
+
+## Un vestido ocupa también lo de abajo, así que no va con otra pieza ahí.
+func libre(parte: int, prenda := "") -> bool:
+	if not piezas[parte].is_empty() or (parte == 1 and con_vestido()):
+		return false
+	return not (Reglas.es_entero(prenda) and not piezas[1].is_empty())
+
+
+func con_vestido() -> bool:
+	return Reglas.es_entero(piezas[0].get("prenda", ""))
 
 
 ## Quita la última pieza y devuelve su tela.
@@ -45,7 +56,7 @@ func puntos_de(parte: int) -> Array[int]:
 	var p: Dictionary = piezas[parte]
 	if p.is_empty():
 		return [0, 0, 0, 0]
-	return Reglas.puntos(p.prenda, p.tela, parte == int(nivel.destacada), p.corte)
+	return Reglas.puntos(p.prenda, p.tela, Reglas.destaca(p.prenda, int(nivel.destacada)), p.corte)
 
 
 func total() -> Array[int]:
@@ -56,7 +67,7 @@ func total() -> Array[int]:
 
 
 func completa() -> bool:
-	return piezas.all(func(p: Dictionary) -> bool: return not p.is_empty())
+	return range(3).all(func(i: int) -> bool: return not libre(i))
 
 
 func estrellas() -> int:

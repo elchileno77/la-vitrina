@@ -34,4 +34,11 @@ guardar("lentejuelas", mezcla((.42, .03, .20), (1, .22, .50), np.clip((.49 - d) 
 pq = (np.floor(X * 4) + 2 * np.floor(Y * 4) + (np.floor(Y * 4) % 2)).astype(int) % 5; col = np.array([(.72, .66, .60), (.60, .62, .66), (.78, .73, .64), (.66, .58, .58), (.62, .67, .60)])[pq]
 bx, by = np.abs((X * 4) % 1 - .5), np.abs((Y * 4) % 1 - .5); cost = ((np.maximum(bx, by) > .43) & (np.maximum(bx, by) < .455) & (np.sin(T * 40 * (X + Y)) > 0))
 guardar("retazo", col * (1 - .5 * cost[..., None]) + trama[..., None] * .02, (np.maximum(bx, by) > .48) * -1.0, 1.2)
+# Telas de gala.
+onda = ruido(2); guardar("saten", mezcla((.46, .015, .06), (.56, .03, .09), .5 + onda * .3), onda * .10, .5)
+pelillo = ruido(60); guardar("terciopelo", mezcla((.02, .20, .16), (.05, .34, .27), .42 + ruido(5) * .07 + pelillo * .16), pelillo, .25)
+red = np.minimum(np.abs(np.sin(T * 20 * (X + Y) / 1)), np.abs(np.sin(T * 20 * (X - Y) / 1))); hilo = np.clip((.30 - red) * 6, 0, 1); motivo = np.zeros((N, N))
+for cx, cy, r_, g_, p_ in [(.25, .25, .19, 0, 6), (.75, .75, .19, .5, 6), (.75, .25, .11, .3, 5), (.25, .75, .11, .8, 5), (.5, .5, .07, 0, 4), (0, 0, .07, .2, 4)]:
+    dx, dy = (X - cx + .5) % 1 - .5, (Y - cy + .5) % 1 - .5; d = np.hypot(dx, dy); a = np.arctan2(dy, dx); k = r_ * (.66 + .34 * np.cos(p_ * a + g_ * T)); motivo = np.maximum(motivo, np.clip((k - d) * 70, 0, 1) * (1 - .55 * (np.abs(d - k * .55) < .008)) * (1 - .6 * (d < r_ * .14)))
+en = np.maximum(hilo * .55, motivo); guardar("encaje", mezcla((.20, .16, .19), (.97, .93, .86), en), en, 2.2)
 print("TELAS LISTAS")

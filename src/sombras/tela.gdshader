@@ -12,7 +12,7 @@ uniform float rugosidad = 0.88;
 uniform float metal = 0.0;
 uniform float brillo_borde = 0.25;
 uniform float chispa = 0.0;
-instance uniform vec2 vuelo = vec2(0.0);  // Cuánto se corre cada pierna, para el ruedo de la falda y la capa.
+uniform vec2 vuelo = vec2(0.0);  // Cuánto se corre cada pierna, para el ruedo de la falda y la capa.
 
 void vertex() {
 	float w = clamp((0.95 - VERTEX.y) / 0.85, 0.0, 1.0);

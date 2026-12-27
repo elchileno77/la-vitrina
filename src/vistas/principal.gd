@@ -118,8 +118,13 @@ func ir_niveles() -> void:
 		elif not abierto:
 			v.add_child(UI.texto("cerrado", 20))
 		g.add_child(_ancho(UI.tarjeta(v, n == _siguiente(), func() -> void: _clic(abrir.bind(n)), abierto), 150, 140))
-	c.add_child(g)
+		(g.get_child(-1) as Control).mouse_filter = Control.MOUSE_FILTER_PASS
+	var filas := _lista(c)
+	filas.add_child(g)
 	c.add_child(_ancho(UI.boton("Volver", UI.CREMA, func() -> void: _clic(ir_portada)), 260, 84))
+	# Baja hasta el encargo que toca.
+	_rollo = maxi(0, (_siguiente() / 4 - 4) * 154)
+	_guardar_rollo(filas, true)
 
 
 func _siguiente() -> int:
@@ -130,16 +135,16 @@ func _siguiente() -> int:
 
 ## Por pestaña: nombre, zona que mira la cámara y rasgos que se eligen.
 const CAMARIN := [
-	["Rostro", 0, ["genero", "cara", "piel", "rubor"]],
-	["Ojos", 0, ["ojos", "sombra", "delineado", "pestanas", "cejas"]],
-	["Labios", 0, ["labios", "acabado", "volumen"]],
+	["Rostro", 0, ["cara", "forma_nariz", "piel", "rubor"]],
+	["Ojos", 0, ["forma_ojos", "ojos", "sombra", "delineado", "pestanas", "cejas"]],
+	["Labios", 0, ["forma_boca", "labios", "acabado", "volumen"]],
 	["Peinado", 0, ["pelo"]],
 	["Color", 0, ["color_pelo", "mechas", "color_mechas"]],
 	["Manos", 2, ["unas", "guantes"]],
-	["Joyas", 0, ["lentes", "aros", "collar"]],
+	["Joyas", 0, ["aros", "collar", "tiara", "pulsera", "cartera", "lentes"]],
 	["Zapatos", 1, ["zapatos"]],
 ]
-const TITULOS := {genero = "Modelo", cara = "Cara", piel = "Piel", ojos = "Ojos", pelo = "Peinado", color_pelo = "Color base", mechas = "Mechas", color_mechas = "Color de mechas", acabado = "Acabado", volumen = "Volumen", cejas = "Cejas", labios = "Color", sombra = "Sombra de ojos", rubor = "Rubor", delineado = "Delineador", pestanas = "Pestañas", unas = "Uñas", guantes = "Guantes", lentes = "Lentes", aros = "Aros", collar = "Collar", zapatos = "Zapatos"}
+const TITULOS := {cara = "Cara", piel = "Piel", ojos = "Color", forma_ojos = "Forma", forma_nariz = "Nariz", forma_boca = "Forma", pelo = "Peinado", color_pelo = "Color base", mechas = "Mechas", color_mechas = "Color de mechas", acabado = "Acabado", volumen = "Volumen", cejas = "Cejas", labios = "Color", sombra = "Sombra de ojos", rubor = "Rubor", delineado = "Delineador", pestanas = "Pestañas", unas = "Uñas", guantes = "Guantes", lentes = "Lentes", aros = "Aros", collar = "Collar", tiara = "Tiara", pulsera = "Pulsera", cartera = "Cartera", zapatos = "Zapatos"}
 var _modelo := 0
 var _pestana := 0
 var _nueva := {}  ## {version, enlace} si hay una versión publicada más nueva.
@@ -232,7 +237,7 @@ func _pintar_camarin() -> void:
 		fr.add_child(t)
 		var op := _opciones(rasgo, a)
 		var g := GridContainer.new()
-		g.columns = 3 if op.size() > 4 and op[0][1] is String else (ceili(op.size() / 2.0) if op.size() > 9 else op.size())
+		g.columns = 5 if rasgo == "cara" else 3 if op.size() > 4 and op[0][1] is String else (ceili(op.size() / 2.0) if op.size() > 9 else op.size())
 		g.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		g.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		for sep: String in ["h_separation", "v_separation"]:
@@ -241,9 +246,11 @@ func _pintar_camarin() -> void:
 			var elegida: bool = a[rasgo] == o[0]
 			var accion := func() -> void: _clic(elegir_rasgo.bind(rasgo, o[0]))
 			var b := UI.muestra(o[1], elegida, accion) if o[1] is Color else UI.boton(o[1], UI.ORO if elegida else UI.CREMA, accion, 22)
+			if rasgo == "cara":
+				_retrato(b, o[0])
 			b.name = ("%s_%s" % [rasgo, o[0]]).validate_node_name()
 			b.mouse_filter = Control.MOUSE_FILTER_PASS
-			b.custom_minimum_size = Vector2(0, 54)
+			b.custom_minimum_size = Vector2(0, 104 if rasgo == "cara" else 54)
 			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			g.add_child(b)
 		fr.add_child(g)
@@ -255,9 +262,20 @@ func _pintar_camarin() -> void:
 	c.add_child(fb)
 
 
+## Pone la foto del rostro en su botón.
+func _retrato(b: Button, cara: int) -> void:
+	var t := AtlasTexture.new()
+	t.atlas = preload("res://assets/caras.jpg")
+	t.region = Rect2(cara % 10 * 128, cara / 10 * 128, 128, 128)
+	b.text = ""
+	b.icon = t
+	b.expand_icon = true
+	b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+
+
 ## Lista de [valor, texto o color] de un rasgo: lo del juego y después lo de la biblioteca.
 func _opciones(rasgo: String, a: Dictionary) -> Array:
-	var textos := {genero = ["Mujer", "Hombre"], mechas = ["No", "Balayage", "Rayitos", "Frontal"], acabado = ["Mate", "Satinado", "Brillo"], volumen = ["Natural", "Medio", "Lleno"], lentes = ["No", "Redondos", "De marco"], zapatos = ["Botines", "Bajos" if a.genero == Aspecto.MUJER else "Zapatos"]}
+	var textos := {mechas = ["No", "Balayage", "Rayitos", "Frontal"], acabado = ["Mate", "Satinado", "Brillo"], volumen = ["Natural", "Medio", "Lleno"], lentes = ["No", "Redondos", "De marco", "De sol"], aros = ["No", "Argollas", "Brillantes", "Perlas"], collar = ["No", "Cadena", "Brillantes", "Perlas", "Largo"], pulsera = ["No", "Brillantes", "Perlas", "Dorada"], zapatos = ["Botines", "Bajos", "Tacos"]}
 	var out := []
 	if rasgo == "pelo":
 		for p: String in Aspecto.pelos[a.genero]:
@@ -268,6 +286,8 @@ func _opciones(rasgo: String, a: Dictionary) -> Array:
 	for i in int(Aspecto.OPCIONES[rasgo]):
 		if not paleta.is_empty():
 			out.append([i, Color(paleta[i], 1.0) if paleta[i].a > 0.0 else paleta[i]])
+		elif Aspecto.FORMAS.has(rasgo):
+			out.append([i, Aspecto.FORMAS[rasgo][i][0]])
 		elif textos.has(rasgo):
 			out.append([i, textos[rasgo][i]])
 		elif int(Aspecto.OPCIONES[rasgo]) == 2:
@@ -516,6 +536,8 @@ func elegir_parte(p: int) -> void:
 
 
 func elegir_prenda(p: String) -> void:
+	if not partida.libre(parte, p):
+		return
 	prenda = p
 	if tela == "" or not partida.puede(prenda, tela):
 		tela = _tela_posible()
@@ -561,7 +583,7 @@ func _quitar_prueba() -> void:
 
 func _primera_libre() -> int:
 	for i in 3:
-		if partida.piezas[i].is_empty():
+		if partida.libre(i):
 			return i
 	return -1
 
@@ -580,10 +602,10 @@ func _pintar_taller() -> void:
 	escena.persona.pose = Persona.Pose.QUIETO
 	var pesta := UI.fila(8)
 	for i in 3:
-		var hecho: bool = not partida.piezas[i].is_empty()
+		var hecho := not partida.libre(i)
 		var f := UI.fila(0, true)
 		f.add_child(UI.texto(Reglas.PARTES[i].capitalize(), 26))
-		var nota := "cosido" if hecho else ("tela vale doble" if i == int(partida.nivel.destacada) else "")
+		var nota := "va el vestido" if i == 1 and partida.con_vestido() else "cosido" if hecho else ("tela vale doble" if i == int(partida.nivel.destacada) else "")
 		if nota != "":
 			f.add_child(UI.texto(nota, 19, UI.ROSA if not hecho else Color("#23794a")))
 		pesta.add_child(_ancho(UI.tarjeta(f, i == parte, elegir_parte.bind(i), not hecho), 0, 72))
@@ -601,9 +623,9 @@ func _pintar_taller() -> void:
 		im.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		v.add_child(im)
 		v.add_child(UI.texto(d.nombre, 22))
-		v.add_child(UI.texto("gasta %d m" % d.metros, 19, Color(UI.TINTA, 0.8)))
+		v.add_child(UI.texto(("entero · %d m" if Reglas.es_entero(p) else "gasta %d m") % d.metros, 19, Color(UI.TINTA, 0.8)))
 		v.add_child(UI.rasgos(d.r))
-		fp.add_child(_ancho(UI.tarjeta(v, p == prenda, elegir_prenda.bind(p)), 0, 196))
+		fp.add_child(_ancho(UI.tarjeta(v, p == prenda, elegir_prenda.bind(p), partida.libre(parte, p)), 0, 196))
 	c.add_child(fp)
 	var ft := UI.fila(8)
 	for t: String in partida.metros.keys() + ["retazo"]:
@@ -639,7 +661,7 @@ func _marcador() -> void:
 	var total := partida.total()
 	var extra: Array[int] = [0, 0, 0, 0]
 	if prenda != "" and tela != "":
-		extra = Reglas.puntos(prenda, tela, parte == int(partida.nivel.destacada))
+		extra = Reglas.puntos(prenda, tela, Reglas.destaca(prenda, int(partida.nivel.destacada)))
 	for j: Array in partida.nivel.jurados:
 		var r := int(j[0])
 		var suma := total[r] + extra[r]
@@ -752,7 +774,7 @@ func _votar() -> void:
 	var gana := partida.gana()
 	var ultimo := actual == niveles.size() - 1
 	if gana:
-		var ropa: Array = partida.piezas.map(func(p: Dictionary) -> Array: return [p.prenda, p.tela])
+		var ropa: Array = partida.piezas.map(func(p: Dictionary) -> Array: return [p.get("prenda", ""), p.get("tela", "retazo")])
 		Progreso.ganar(actual, partida.estrellas(), [int(partida.nivel.modelo), ropa])
 	escena.encuadrar(Vector3(0, 1.0, 12.5), Vector3(0, 0.20, 4.6))
 	var c := _panel(1.0, -560, -30)

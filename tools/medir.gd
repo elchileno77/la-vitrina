@@ -12,7 +12,8 @@ func _medir() -> void:
 	root.add_child(j)
 	j.abrir(2)
 	for s: Array in j.niveles[2].solucion:
-		j.partida.coser(s[0], s[1], 60)
+		if s[0] != "":
+			j.partida.coser(s[0], s[1], 60)
 	j.escena.persona.vestir_todo(j.niveles[2].solucion)
 	j.desfilar()
 	var t := PackedFloat32Array()

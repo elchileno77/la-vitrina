@@ -3,21 +3,19 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dm0dx1q7xcc4h"
-path.s3tc="res://.godot/imported/detalle_mujer.png-b882df7c5b5ab2d0d6e77b3a5f5accca.s3tc.ctex"
-path.etc2="res://.godot/imported/detalle_mujer.png-b882df7c5b5ab2d0d6e77b3a5f5accca.etc2.ctex"
+path="res://.godot/imported/detalle_mujer.png-b882df7c5b5ab2d0d6e77b3a5f5accca.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
-"vram_texture": true
+"vram_texture": false
 }
 
 [deps]
 
 source_file="res://assets/personas/detalle_mujer.png"
-dest_files=["res://.godot/imported/detalle_mujer.png-b882df7c5b5ab2d0d6e77b3a5f5accca.s3tc.ctex", "res://.godot/imported/detalle_mujer.png-b882df7c5b5ab2d0d6e77b3a5f5accca.etc2.ctex"]
+dest_files=["res://.godot/imported/detalle_mujer.png-b882df7c5b5ab2d0d6e77b3a5f5accca.ctex"]
 
 [params]
 
-compress/mode=2
+compress/mode=0
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

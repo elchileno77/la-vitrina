@@ -3,17 +3,26 @@ extends Node3D
 ## Mira a +Z y pisa en Y = 0.
 
 const Aspecto = preload("res://src/nucleo/aspecto.gd")
+const Caras = preload("res://src/nucleo/caras.gd")
 const Biblioteca = preload("res://src/biblioteca.gd")
-const MODELOS := ["res://assets/modelos/mujer.glb", "res://assets/modelos/hombre.glb"]
+const Reglas = preload("res://src/nucleo/reglas.gd")
+const MODELOS := ["res://assets/modelos/mujer.glb"]
 const DIR := "res://assets/personas/"
 enum Pose { QUIETO, CAMINAR, POSAR, CELEBRAR, PENA }
-const TAPA_BRAZOS := ["blusa", "chaqueta", "abrigo"]
+const TAPA_BRAZOS := ["blusa", "chaqueta", "abrigo", "blazer", "tapado"]
 const TAPA_PIERNAS := ["pantalon", "campana"]
+## Faldas y vestidos: largo del paso y si un tajo deja ver la pierna.
+const FALDONES := {
+	"falda": {paso = 0.62}, "gala": {paso = 0.55}, "vestido": {paso = 0.80}, "minifalda": {paso = 0.92}, "coctel": {paso = 0.70}, "tubo": {paso = 0.66},
+	"sirena": {paso = 0.52}, "alfombra": {paso = 0.72, tajo = 0.74}, "baile": {paso = 0.66},
+}
 ## Qué dibujo de costuras usa cada prenda (algunas comparten molde).
 const COSTURAS := {"blusa": "camisa", "abrigo": "sueter", "campana": "pantalon"}
 const BRAZO_CAIDO := Vector3(0.13, -1.0, 0.03)
 
 static var _hechos := {}  ## Materiales compartidos entre personas.
+static var _rostros := {}  ## Mallas con la cara ya armada.
+static var _claves := {}  ## Rasgos de cada malla, leídos una vez.
 var pose := Pose.QUIETO
 var puesto: Array = ["", "", ""]
 var aspecto := {}
@@ -25,7 +34,7 @@ var _hueso := {}
 const ZANCADA := 5.5 / 4.5
 const APOYO := 0.62          ## Parte del ciclo en que el pie está en el suelo.
 const CONTACTO := 0.27       ## Qué tan adelante cae el talón.
-const TALON := Vector3(0, -0.094, -0.05)  ## Del tobillo al punto en que pivota el talón.
+const ATRAS := -0.05         ## Del tobillo al punto en que pivota el talón.
 ## Inclinación del pie en el ciclo (grados, + es punta abajo): cae el talón, apoya plano, despega y cuelga.
 const PIE := [[-0.10, -10.0], [-0.03, -16.0], [0.0, -16.0], [0.07, -3.0], [0.12, 0.0], [0.33, 0.0], [0.48, 17.0], [0.56, 35.0], [0.62, 50.0], [0.70, 46.0], [0.80, 14.0], [0.90, -10.0], [0.97, -16.0], [1.0, -16.0], [1.07, -3.0]]
 
@@ -44,21 +53,28 @@ var _lugar_antes := Vector3.ZERO
 var _caido := {}  ## Giro que baja cada brazo desde la pose en que se hizo la ropa.
 var _dedos := {}  ## Dedos relajados y juntos, calculados una vez por cuerpo.
 var _dedos_puestos := false
+var _taco := 0.0  ## Cuánto levantan los zapatos.
 var _t := 0.0
 var _salto := 0.0
 var _tela_puesta: Array = ["", "", ""]
 var _piel := ShaderMaterial.new()
 var _pelo := ShaderMaterial.new()
+# Cada persona tiene sus materiales. Antes se usaban valores por instancia, y en algunos equipos podía faltar piel.
+var _piel_pierna := ShaderMaterial.new()
+var _forro := ShaderMaterial.new()
+var _telas := {}
 
 
 func _init(como: Dictionary, desfase := 0.0) -> void:
 	_t = desfase
 	_piel.shader = preload("res://src/sombras/piel.gdshader")
 	_pelo.shader = preload("res://src/sombras/pelo.gdshader")
+	_piel_pierna.shader = _piel.shader
+	_forro.shader = preload("res://src/sombras/malla.gdshader")
 	arreglar(como)
 
 
-## Aplica un aspecto completo. Solo vuelve a cargar el cuerpo si cambió de mujer a hombre.
+## Aplica un aspecto completo. El cuerpo se carga una sola vez.
 func arreglar(como: Dictionary) -> void:
 	var otro: bool = aspecto.is_empty() or aspecto.genero != como.genero
 	aspecto = como.duplicate()
@@ -66,7 +82,7 @@ func arreglar(como: Dictionary) -> void:
 		_cargar()
 	var g: String = Aspecto.GENEROS[aspecto.genero]
 	_piel.set_shader_parameter("piel", load(DIR + "piel_%s_%d.jpg" % [g, aspecto.piel]))
-	_piel.set_shader_parameter("claridad", [0.88, 0.95, 0.95, 1.3][aspecto.piel])
+	_piel.set_shader_parameter("claridad", [0.92, 0.98, 0.98, 1.35][aspecto.piel])
 	_piel.set_shader_parameter("maquillaje", load(DIR + "maquillaje_%s.png" % g))
 	_piel.set_shader_parameter("detalle", load(DIR + "detalle_%s.png" % g))
 	_piel.set_shader_parameter("labios", Aspecto.color("labios", aspecto.labios))
@@ -77,6 +93,8 @@ func arreglar(como: Dictionary) -> void:
 	_piel.set_shader_parameter("delineado", 0.9 * aspecto.delineado)
 	var tinte: Color = Aspecto.color("color_pelo", aspecto.color_pelo)
 	_piel.set_shader_parameter("cabello", Color(tinte.darkened(0.25), 0.75))
+	for k: String in ["piel", "claridad", "maquillaje", "detalle", "unas"]:
+		_piel_pierna.set_shader_parameter(k, _piel.get_shader_parameter(k))
 	_pelo.set_shader_parameter("color", tinte)
 	_pelo.set_shader_parameter("color2", Aspecto.color("color_mechas", aspecto.color_mechas))
 	_pelo.set_shader_parameter("mechas", aspecto.mechas)
@@ -89,11 +107,76 @@ func arreglar(como: Dictionary) -> void:
 		var m: MeshInstance3D = _mallas[n]
 		if n.begins_with("ceja"):
 			m.set_surface_override_material(0, _vello(DIR + "%s_%s.png" % [n, g], tinte.darkened(0.45)))
-		for c in m.get_blend_shape_count():
-			var clave := String((m.mesh as ArrayMesh).get_blend_shape_name(c))
-			m.set_blend_shape_value(c, 0.15 * aspecto.volumen if clave == "labios" else float(clave == "cara%d" % aspecto.cara))
+		if n in ["cabeza", "ojos", "pestana%d" % aspecto.pestanas, "ceja%d" % aspecto.cejas]:
+			m.mesh = _rostro(n, aspecto)
 	(_mallas.ojos as MeshInstance3D).set_surface_override_material(0, _liso(DIR + "ojos_%d.png" % aspecto.ojos, 0.10))
+	((_mallas.ojos as MeshInstance3D).get_surface_override_material(0) as StandardMaterial3D).albedo_color = Color(0.74, 0.74, 0.76)
 	_mostrar()
+
+
+## Arma la malla de un rostro: la cara base más los rasgos de su receta. Queda como malla común, sin formas que mezclar al dibujar.
+static func _rostro(n: String, a_: Dictionary) -> ArrayMesh:
+	var cara: int = a_.cara
+	var volumen: int = a_.volumen
+	var clave := "%s/%d/%d/%d%d%d" % [n, cara, volumen if n == "cabeza" else 0, a_.forma_ojos, a_.forma_nariz, a_.forma_boca]
+	if _rostros.has(clave):
+		return _rostros[clave]
+	if _rostros.size() > 80:
+		_rostros.clear()
+	var base: ArrayMesh = _claves[n].malla
+	var a: Array = base.surface_get_arrays(0)
+	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var nor: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
+	var pesos := {}
+	for i in Caras.RASGOS.size():
+		pesos["cara%d" % (i + 1)] = Caras.RECETAS[cara][i]
+	for rasgo: String in Aspecto.FORMAS:
+		var forma: Dictionary = Aspecto.FORMAS[rasgo][a_[rasgo]][1]
+		for k: String in forma:
+			pesos["cara%d" % (Caras.RASGOS.find(k) + 1)] = forma[k]
+	pesos["labios"] = 0.15 * volumen
+	for f: Array in _claves[n].formas:
+		var w: float = pesos.get(f[0], 0.0)
+		if absf(w) < 0.01:
+			continue
+		var dv: PackedVector3Array = f[1]
+		var dn: PackedVector3Array = f[2]
+		for i: int in f[3]:
+			v[i] += dv[i] * w
+			nor[i] += dn[i] * w
+	for i in nor.size():
+		nor[i] = nor[i].normalized()
+	a[Mesh.ARRAY_VERTEX] = v
+	a[Mesh.ARRAY_NORMAL] = nor
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+	m.surface_set_material(0, base.surface_get_material(0))
+	_rostros[clave] = m
+	return m
+
+
+## Guarda cuánto mueve cada rasgo a cada vértice.
+static func _leer_formas(n: String, malla: ArrayMesh) -> void:
+	if _claves.has(n):
+		return
+	var a: Array = malla.surface_get_arrays(0)
+	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var nor: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
+	var entero := malla.blend_shape_mode == Mesh.BLEND_SHAPE_MODE_NORMALIZED
+	var formas := []
+	var todas := malla.surface_get_blend_shape_arrays(0)
+	for k in todas.size():
+		var dv: PackedVector3Array = todas[k][Mesh.ARRAY_VERTEX]
+		var dn: PackedVector3Array = todas[k][Mesh.ARRAY_NORMAL]
+		var mueve := PackedInt32Array()
+		for i in dv.size():
+			if entero:
+				dv[i] -= v[i]
+				dn[i] -= nor[i]
+			if dv[i].length_squared() > 1e-10:
+				mueve.append(i)
+		formas.append([String(malla.get_blend_shape_name(k)), dv, dn, mueve])
+	_claves[n] = {malla = malla, formas = formas}
 
 
 ## Cuelga del esqueleto la malla de un paquete de la biblioteca y suelta la anterior del mismo tipo.
@@ -130,6 +213,8 @@ func _cargar() -> void:
 		_mallas[String(m.name)] = m
 		# Los huesos se alejan de la pose original; así la malla no desaparece en los bordes.
 		m.extra_cull_margin = 1.0
+		if m.get_blend_shape_count() > 0:
+			_leer_formas(String(m.name), m.mesh)
 		_vestir_malla(String(m.name), m)
 	for i in _esq.get_bone_count():
 		_hueso[_esq.get_bone_name(i)] = i
@@ -172,7 +257,7 @@ func _relajar_manos() -> void:
 					giro = Basis(palma, juntar) * giro
 				_dedos[l + "Hand%s%d" % [d, k + 1]] = giro
 		# Mano más chica en ella; los dedos heredan la escala.
-		_esq.set_bone_pose_scale(_hueso[l + "Hand"], Vector3.ONE * (0.92 if aspecto.genero == Aspecto.MUJER else 0.97))
+		_esq.set_bone_pose_scale(_hueso[l + "Hand"], Vector3.ONE * 0.92)
 
 
 func _reposo(hueso: String) -> Transform3D:
@@ -186,13 +271,13 @@ func _vestir_malla(n: String, m: MeshInstance3D) -> void:
 		var mat: Material
 		match String(m.mesh.surface_get_material(s).resource_name):
 			"piel":
-				mat = _piel
+				mat = _piel_pierna if n == "piernas" else _piel
 			"pelo":
 				mat = _pelo
 			"pestana":
 				mat = _vello(DIR + n + ".png", Color("#0b0808"))
 			"malla":
-				mat = _interior()
+				mat = _forro
 			"camisa_int":
 				mat = _plano("camisa_int", Color("#ece7df"), 0.8)
 			"corbata":
@@ -201,6 +286,12 @@ func _vestir_malla(n: String, m: MeshInstance3D) -> void:
 				mat = _plano("boton", Color("#1c1716"), 0.3)
 			"oro":
 				mat = _plano("oro", Color("#e0ac4e"), 0.22, 0.9)
+			"brillante":
+				mat = _joya()
+			"perla":
+				mat = _plano("perla", Color("#f3e9df"), 0.18, 0.15)
+			"cartera":
+				mat = _plano("cartera", Color("#241a22"), 0.30, 0.1)
 			"cuero":
 				mat = _liso(DIR + (n + ".png" if n == "guantes" else "%s_%s.png" % [n, g]), 0.38)
 			"lente":
@@ -209,13 +300,13 @@ func _vestir_malla(n: String, m: MeshInstance3D) -> void:
 			m.set_surface_override_material(s, mat)
 
 
-static func _interior() -> ShaderMaterial:
-	if not _hechos.has("malla"):
-		var m := ShaderMaterial.new()
-		m.shader = preload("res://src/sombras/malla.gdshader")
-		m.set_shader_parameter("color", Color("#26232b"))
-		_hechos["malla"] = m
-	return _hechos["malla"]
+## Brillantes: sin un reflejo de la sala se verían grises, así que traen luz propia.
+static func _joya() -> StandardMaterial3D:
+	var m := _plano("brillante", Color("#eef4ff"), 0.05)
+	m.emission_enabled = true
+	m.emission = Color("#aebfe0")
+	m.emission_energy_multiplier = 0.45
+	return m
 
 
 static func _plano(id: String, c: Color, rugoso: float, metal := 0.0) -> StandardMaterial3D:
@@ -256,24 +347,25 @@ static func _vello(ruta: String, c: Color) -> StandardMaterial3D:
 	return _hechos[id]
 
 
-static func tela(prenda: String, id: String, genero: int) -> ShaderMaterial:
+func tela(prenda: String, id: String, genero: int) -> ShaderMaterial:
 	var clave := "%s/%s/%d" % [prenda, id, genero]
-	if not _hechos.has(clave):
+	if not _telas.has(clave):
 		var m := ShaderMaterial.new()
 		m.shader = preload("res://src/sombras/tela.gdshader")
 		m.set_shader_parameter("tela", load("res://assets/telas/%s.png" % id))
 		m.set_shader_parameter("trama", load("res://assets/telas/%s_n.png" % id))
-		m.set_shader_parameter("rugosidad", {"seda": 0.32, "lentejuelas": 0.26}.get(id, 0.88))
+		m.set_shader_parameter("repeticion", 7.0 if id == "encaje" else 4.0)
+		m.set_shader_parameter("rugosidad", {"seda": 0.32, "lentejuelas": 0.26, "saten": 0.44, "terciopelo": 0.95, "encaje": 0.7}.get(id, 0.88))
 		m.set_shader_parameter("metal", 0.35 if id == "lentejuelas" else 0.0)
 		m.set_shader_parameter("chispa", 1.2 if id == "lentejuelas" else 0.0)
-		m.set_shader_parameter("brillo_borde", {"seda": 0.9, "lana": 0.7}.get(id, 0.25))
+		m.set_shader_parameter("brillo_borde", {"seda": 0.9, "lana": 0.7, "saten": 0.35, "terciopelo": 1.1}.get(id, 0.25))
 		var base := DIR + "%s_%s" % [COSTURAS.get(prenda, prenda), Aspecto.GENEROS[genero]]
 		for par: Array in [["costura", "_s.png"], ["relieve", "_n.png"]]:
 			if ResourceLoader.exists(base + par[1]):
 				m.set_shader_parameter(par[0], load(base + par[1]))
 				m.set_shader_parameter("con_" + par[0], true)
-		_hechos[clave] = m
-	return _hechos[clave]
+		_telas[clave] = m
+	return _telas[clave]
 
 
 func _poner_tela(prenda: String, id_tela: String) -> void:
@@ -307,26 +399,45 @@ func _mostrar() -> void:
 		ver.append("malla_pierna")
 	if puesto[1] not in TAPA_PIERNAS:
 		ver.append("piernas")
-	if aspecto.zapatos == 1 and aspecto.genero == Aspecto.MUJER:
+	if aspecto.zapatos == 1:
 		ver.append("pies")
 	if aspecto.lentes is String:
 		ver.append("extra_" + aspecto.lentes)
 	elif aspecto.lentes > 0:
-		ver.append("lentes%d" % aspecto.lentes)
+		ver.append("lentes%d" % (1 if aspecto.lentes == 3 else aspecto.lentes))
 	if aspecto.aros:
-		ver.append("aros")
-	if aspecto.collar and puesto[2] != "bufanda":
-		ver.append("collar")
+		ver.append("aros" if aspecto.aros == 1 else "aros%d" % aspecto.aros)
+	if aspecto.collar and puesto[2] != "bufanda" and puesto[0] not in ["blusa", "chaqueta", "blazer", "tapado", "abrigo"]:
+		ver.append("collar" if aspecto.collar == 1 else "collar%d" % aspecto.collar)
+	if aspecto.tiara and puesto[2] not in ["sombrero", "boina"]:
+		ver.append("tiara")
+	if aspecto.pulsera and puesto[0] not in TAPA_BRAZOS and not aspecto.guantes:
+		ver.append("pulsera" if aspecto.pulsera == 1 else "pulsera%d" % aspecto.pulsera)
+	if aspecto.cartera:
+		ver.append("cartera")
 	ver.append("pelo_" + aspecto.pelo)
 	for n: String in _mallas:
 		_mallas[n].visible = n in ver
-	# Bajo la falda larga solo se dibuja lo que asoma por el ruedo.
-	_mallas.piernas.set_instance_shader_parameter("tope", 0.30 if puesto[1] == "falda" else 9.0)
-	_mallas.malla.set_instance_shader_parameter("desde", 1.02 if puesto[1] == "falda" else -9.0)
-	if puesto[1] == "falda" and _mallas.has("malla_pierna"):
-		_mallas.malla_pierna.visible = false
+	# Bajo una falda solo se dibuja lo que asoma por el ruedo o por el tajo.
+	var tope := 9.0
+	for p: String in puesto:
+		if FALDONES.has(p):
+			tope = FALDONES[p].tajo if FALDONES[p].has("tajo") else (_mallas[p] as MeshInstance3D).mesh.get_aabb().position.y + 0.10
+			_mallas.malla_pierna.visible = false
+	_piel_pierna.set_shader_parameter("tope", tope)
+	_forro.set_shader_parameter("desde", -9.0 if tope > 8.0 else 1.02)
+	# El forro que asoma por el escote toma el color de la tela.
+	_forro.set_shader_parameter("tono", Reglas.TELAS[_tela_puesta[0]].color.darkened(0.35) if puesto[0] != "" else Color("#26232b"))
+	_taco = maxf(0.0, -(_mallas["zapato%d" % aspecto.zapatos] as MeshInstance3D).mesh.get_aabb().position.y - 0.002)
 	_pelo.set_shader_parameter("corte", {"sombrero": -0.075, "boina": -0.060}.get(puesto[2], 9.0))
 	_pelo.set_shader_parameter("caida", {"sombrero": -0.12, "boina": -0.25}.get(puesto[2], 0.0))
+
+
+func _faldon() -> Dictionary:
+	for p: String in puesto:
+		if FALDONES.has(p):
+			return FALDONES[p]
+	return {}
 
 
 ## Pequeño rebote al estrenar una prenda.
@@ -414,7 +525,8 @@ func _animar(delta: float) -> void:
 	for h: String in g:
 		g[h] = Quaternion.from_euler(g[h])
 	for l: String in ["Left", "Right"]:
-		_pierna(g, l, lugar, pies[l])
+		_pierna(g, l, lugar + Vector3(0, _taco, 0), pies[l])
+	lugar.y += _taco
 	var k := smoothstep(0.0, 1.0, _mezcla)
 	_lugar = _lugar_antes.lerp(lugar, k)
 	for h: String in _giros:
@@ -442,9 +554,8 @@ func _animar(delta: float) -> void:
 ## casi en línea, los brazos quietos y la mirada fija. Devuelve cuánto se corre la cadera.
 func _marcha(g: Dictionary, pies: Dictionary) -> Vector3:
 	var metros := avance if avance >= 0.0 else _t * 1.1
-	var ella: bool = aspecto.genero == Aspecto.MUJER
-	# Con falda larga, pasos más cortos.
-	var largo := 0.62 if puesto[1] == "falda" else 1.0
+	# Mientras más larga la falda, más cortos los pasos.
+	var largo: float = _faldon().get("paso", 1.0)
 	var f := metros / (ZANCADA * largo) + 0.30
 	for l: String in ["Left", "Right"]:
 		var signo := 1.0 if l == "Left" else -1.0
@@ -458,7 +569,7 @@ func _marcha(g: Dictionary, pies: Dictionary) -> Vector3:
 			z = fin * (2 * u * u * u - 3 * u * u + 1) + CONTACTO * (3 * u * u - 2 * u * u * u) - 0.30 * ((u * u * u - 2 * u * u + u) + (u * u * u - u * u))
 			alto = 0.035 * pow(sin(PI * u), 2.0)
 			dedos = 0.8 * (1.0 - smoothstep(0.0, 0.4, u))
-		pies[l] = [Vector3(signo * (0.045 if ella else 0.075), alto, z * largo), _inclinacion(c) * largo, 0.14 if ella else 0.20, dedos]
+		pies[l] = [Vector3(signo * 0.045, alto, z * largo), _inclinacion(c) * largo, 0.14, dedos]
 		# El brazo va con la pierna contraria y el codo lo sigue un poco después.
 		g[l + "Arm"] = Vector3(0.06 + 0.23 * cos(TAU * c) * largo, 0, signo * 0.03)
 		g[l + "ForeArm"] = Vector3(_codo[l] - 0.30 + 0.13 * cos(TAU * (c - 0.07)) * largo, 0, 0)
@@ -466,7 +577,7 @@ func _marcha(g: Dictionary, pies: Dictionary) -> Vector3:
 	var giro := -cos(TAU * f) * largo            # Hacia adelante el lado de la pierna que avanza.
 	var carga := sin(TAU * (f - 0.05))           # 1 con el peso en la izquierda, -1 en la derecha.
 	var tarde := -cos(TAU * (f - 0.04)) * largo  # Los hombros responden un poco después.
-	var ladeo := 0.075 if ella else 0.040
+	var ladeo := 0.075
 	g.Hips = Vector3(0.02, giro * 0.11, carga * ladeo)
 	g.Spine1 = Vector3(-0.015, -giro * 0.06 - tarde * 0.04, -carga * ladeo * 0.65)
 	g.Spine2 = Vector3(-0.015, -tarde * 0.07, -carga * ladeo * 0.45)
@@ -475,7 +586,7 @@ func _marcha(g: Dictionary, pies: Dictionary) -> Vector3:
 	g.Neck = -resto * 0.5
 	g.Head = -resto * 0.5
 	var baja := lerpf(0.012, 0.0205, largo)
-	return Vector3(carga * (0.022 if ella else 0.026), -baja - 0.0135 * largo * cos(2.0 * TAU * (f - 0.02)), 0)
+	return Vector3(carga * 0.022, -baja - 0.0135 * largo * cos(2.0 * TAU * (f - 0.02)), 0)
 
 
 static func _inclinacion(c: float) -> float:
@@ -498,11 +609,12 @@ func _pierna(g: Dictionary, l: String, lugar: Vector3, pie: Array) -> void:
 	var planta := Basis.from_euler(Vector3(pie[1], signo * pie[2], 0))
 	# El pie pivota en el talón si cae y en la bola si despega.
 	var pivote := _reposo(l + "ToeBase").origin - tobillo
-	pivote.y = -tobillo.y
+	var alto := tobillo.y + _taco
+	pivote.y = -alto
 	if pie[1] < 0.0:
-		pivote = TALON
+		pivote = Vector3(0, -alto, ATRAS)
 	var recto := Basis(Vector3.UP, signo * pie[2])
-	var meta: Vector3 = Vector3(pie[0].x, pie[0].y + tobillo.y, pie[0].z + muslo.z) + recto * pivote - planta * pivote
+	var meta: Vector3 = Vector3(pie[0].x, pie[0].y + alto, pie[0].z + muslo.z) + recto * pivote - planta * pivote
 	var desde := cadera + tronco * (muslo - cadera)
 	var a := rodilla - muslo
 	var b := tobillo - rodilla
@@ -531,8 +643,8 @@ static func _marco(eje: Vector3, lado: Vector3) -> Basis:
 
 ## La falda y la capa no tienen física: el ruedo acompaña a cada pierna para que no las atraviese.
 func _volar(pies: Dictionary) -> void:
-	for n: String in ["falda", "capa"]:
-		if n in puesto:
+	for n: String in puesto:
+		if n == "capa" or FALDONES.has(n):
 			var z := []
 			var k := 1.0 - _mezcla if pose != Pose.CAMINAR else 1.0
 			for l: String in ["Left", "Right"]:
@@ -540,9 +652,9 @@ func _volar(pies: Dictionary) -> void:
 				z.append(_ruedo[l] * k)
 			if n == "capa":
 				z = [minf(z[0], z[1]) * 0.35, minf(z[0], z[1]) * 0.35]
-			(_mallas[n] as MeshInstance3D).set_instance_shader_parameter("vuelo", Vector2(z[0], z[1]))
+			(_telas["%s/%s/%d" % [n, _tela_puesta[puesto.find(n)], aspecto.genero]] as ShaderMaterial).set_shader_parameter("vuelo", Vector2(z[0], z[1]))
 
 
 ## Alto de los ojos, para encuadrar la cara.
 func alto_cara() -> float:
-	return _reposo("Head").origin.y + 0.075
+	return _reposo("Head").origin.y + 0.075 + _taco
