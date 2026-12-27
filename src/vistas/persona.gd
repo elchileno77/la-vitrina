@@ -381,6 +381,8 @@ func _poner_paquete(prefijo: String, id: String) -> void:
 	var m := Biblioteca.malla(id, aspecto.genero)
 	if m == null:
 		return
+	if prefijo == "pelo_":
+		m.mesh = _asentar(id, m.mesh, _claves.cabeza.malla)
 	_esq.add_child(m)
 	m.skeleton = NodePath("..")
 	m.extra_cull_margin = 1.0
@@ -388,6 +390,76 @@ func _poner_paquete(prefijo: String, id: String) -> void:
 	var mat: Material = _pelo if prefijo == "pelo_" else Biblioteca.material(id)
 	for s in m.mesh.get_surface_count():
 		m.set_surface_override_material(s, mat)
+
+
+## Cuánto se conserva del volumen que un peinado trae sobre el cráneo. Los recogidos ya vienen ceñidos.
+const VOLUMEN := {"cola": 1.0, "mono": 1.0, "afro": 0.55, "capas": 0.60, "trenza": 0.50, "asimetrico": 0.55, "pixie": 0.50}
+const VOLUMEN_COMUN := 0.32
+const CRANEO := Vector3(0.0, 1.83, 0.04)  ## Centro de la cabeza, a la altura de las sienes.
+const VUELTA := 32
+const ALZA := 10
+static var _asentados := {}
+static var _craneo := PackedFloat32Array()
+
+
+## Radio del cráneo en cada dirección, de las sienes hacia arriba.
+static func _medir_craneo(cabeza: Mesh) -> void:
+	_craneo.resize(VUELTA * (ALZA + 1))
+	_craneo.fill(0.0)
+	for p: Vector3 in cabeza.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+		if p.y < CRANEO.y - 0.01:
+			continue
+		var d := p - CRANEO
+		d.x = clampf(d.x, -0.082, 0.082)  # Sin contar las orejas.
+		var g := int(round(fposmod(atan2(d.x, d.z), TAU) / TAU * VUELTA)) % VUELTA
+		var h := int(round(maxf(asin(clampf(d.y / d.length(), 0.0, 1.0)), 0.0) / (PI / 2) * ALZA))
+		_craneo[h * VUELTA + g] = maxf(_craneo[h * VUELTA + g], d.length())
+	for vez in 4:  # Rellena lo que no tocó ningún punto.
+		for i in _craneo.size():
+			if _craneo[i] == 0.0:
+				var h := i / VUELTA
+				var g := i % VUELTA
+				_craneo[i] = maxf(_craneo[h * VUELTA + (g + 1) % VUELTA], _craneo[h * VUELTA + (g + VUELTA - 1) % VUELTA])
+
+
+static func _radio(d: Vector3) -> float:
+	var g := fposmod(atan2(d.x, d.z), TAU) / TAU * VUELTA
+	var h := asin(clampf(d.y / d.length(), 0.0, 1.0)) / (PI / 2) * ALZA
+	var g0 := int(g) % VUELTA
+	var g1 := (g0 + 1) % VUELTA
+	var h0 := mini(int(h), ALZA - 1)
+	var u := g - floorf(g)
+	return lerpf(lerpf(_craneo[h0 * VUELTA + g0], _craneo[h0 * VUELTA + g1], u), lerpf(_craneo[(h0 + 1) * VUELTA + g0], _craneo[(h0 + 1) * VUELTA + g1], u), h - h0)
+
+
+## Acerca el pelo al cráneo: muchos moldes vienen inflados y agrandan la cabeza.
+static func _asentar(id: String, pelo: Mesh, cabeza: Mesh) -> Mesh:
+	var queda: float = VOLUMEN.get(id, VOLUMEN_COMUN)
+	if queda >= 1.0:
+		return pelo
+	id += "/%d" % pelo.surface_get_array_len(0)  # Por si se cambia el paquete.
+	if _asentados.has(id):
+		return _asentados[id]
+	if _craneo.is_empty():
+		_medir_craneo(cabeza)
+	var m := ArrayMesh.new()
+	for s in pelo.get_surface_count():
+		var a: Array = pelo.surface_get_arrays(s)
+		var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+		for i in v.size():
+			# Bajo las sienes se corre lo mismo que en las sienes, cada vez menos hasta los hombros.
+			var d := Vector3(v[i].x, maxf(v[i].y, CRANEO.y), v[i].z) - CRANEO
+			var largo := d.length()
+			if largo < 0.02:
+				continue
+			var sobra := largo - _radio(d) - 0.005
+			if sobra > 0.0:
+				v[i] -= d / largo * sobra * (1.0 - queda) * smoothstep(1.60, 1.78, v[i].y)
+		a[Mesh.ARRAY_VERTEX] = v
+		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+		m.surface_set_material(s, pelo.surface_get_material(s))
+	_asentados[id] = m
+	return m
 
 
 func _cargar() -> void:
