@@ -94,10 +94,12 @@ func _jugar() -> void:
 	await espera(0.4)
 	await foto("listo")
 	await tocar("¡A la pasarela!")
-	for i in 3:
-		await espera(1.4)
+	for i in 14:
+		await espera(1.1)
+		if juego.estado != juego.Estado.DESFILE:
+			break
 		await foto("desfile%d" % i)
-	await espera(5.2)
+	await espera(4.0)
 	ok(juego.estado == juego.Estado.RESULTADO, "llega al resultado")
 	ok(Progreso.estrellas.size() == (1 if n == 0 else 0), "guarda el avance")
 	await foto("resultado")

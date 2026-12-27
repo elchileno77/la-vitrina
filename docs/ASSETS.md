@@ -34,4 +34,4 @@ Con los paquetes descomprimidos en `$I/x/<paquete>/` (`I=~/.cache/la-vitrina-ins
 4. `python3 tools/blender/texturas.py $I`, `python3 tools/empacar.py` (arma `biblioteca/*.zip`) y luego `python3 tools/importar.py`.
 5. `blender -b --factory-startup -P tools/blender/modelos.py -- escenario iconos`.
 
-Los pasos 1 a 3 se repiten con `hombre`. `tools/blender/humano/` es una copia de las utilidades de Patagonia Viva.
+`tools/blender/humano/` es una copia de las utilidades de Patagonia Viva.

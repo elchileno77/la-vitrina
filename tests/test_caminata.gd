@@ -45,6 +45,8 @@ func _medir(g: int, ropa: String) -> void:
 	var antes := {}
 	var donde := 0.0
 	const N := 1100
+	p.avance = 0.0
+	p._animar(1.0)  # Termina la mezcla desde la pose quieta: se mide la marcha, no el arranque.
 	for i in N:
 		p.avance = 5.5 * i / N
 		p._animar(1.0 / 60.0)

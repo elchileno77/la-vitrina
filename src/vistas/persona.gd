@@ -8,7 +8,7 @@ const Biblioteca = preload("res://src/biblioteca.gd")
 const Reglas = preload("res://src/nucleo/reglas.gd")
 const MODELOS := ["res://assets/modelos/mujer.glb"]
 const DIR := "res://assets/personas/"
-enum Pose { QUIETO, CAMINAR, POSAR, CELEBRAR, PENA }
+enum Pose { QUIETO, CAMINAR, POSAR, CELEBRAR, PENA, JARRA, PERFIL, HOMBRO }
 const TAPA_BRAZOS := ["blusa", "chaqueta", "abrigo", "blazer", "tapado"]
 const TAPA_PIERNAS := ["pantalon", "campana"]
 ## Faldas y vestidos: largo del paso y si un tajo deja ver la pierna.
@@ -61,6 +61,7 @@ var _piel := ShaderMaterial.new()
 var _pelo := ShaderMaterial.new()
 # Cada persona tiene sus materiales. Antes se usaban valores por instancia, y en algunos equipos podía faltar piel.
 var _piel_pierna := ShaderMaterial.new()
+var _lente: ShaderMaterial
 var _forro := ShaderMaterial.new()
 var _telas := {}
 
@@ -296,6 +297,11 @@ func _vestir_malla(n: String, m: MeshInstance3D) -> void:
 				mat = _liso(DIR + (n + ".png" if n == "guantes" else "%s_%s.png" % [n, g]), 0.38)
 			"lente":
 				mat = _liso(DIR + n + ".png", 0.15, true)
+				if n == "lentes1":
+					_lente = ShaderMaterial.new()
+					_lente.shader = preload("res://src/sombras/lente.gdshader")
+					_lente.render_priority = 1  # Después de cejas y pestañas.
+					mat = _lente
 		if mat:
 			m.set_surface_override_material(s, mat)
 
@@ -405,6 +411,8 @@ func _mostrar() -> void:
 		ver.append("extra_" + aspecto.lentes)
 	elif aspecto.lentes > 0:
 		ver.append("lentes%d" % (1 if aspecto.lentes == 3 else aspecto.lentes))
+		# Los de sol son los mismos con cristal oscuro.
+		_lente.set_shader_parameter("cristal", Color(0.035, 0.022, 0.030, 0.93) if aspecto.lentes == 3 else Color(0.9, 0.95, 1.0, 0.10))
 	if aspecto.aros:
 		ver.append("aros" if aspecto.aros == 1 else "aros%d" % aspecto.aros)
 	if aspecto.collar and puesto[2] != "bufanda" and puesto[0] not in ["blusa", "chaqueta", "blazer", "tapado", "abrigo"]:
@@ -455,11 +463,11 @@ func _process(delta: float) -> void:
 
 func _animar(delta: float) -> void:
 	if pose != _pose_antes:
-		_mezcla = 0.0 if _pose_antes >= 0 and pose != Pose.CAMINAR else 1.0
+		_mezcla = 0.0 if _pose_antes >= 0 else 1.0
 		_antes = _giros.duplicate()
 		_lugar_antes = _lugar
 		_pose_antes = pose
-	_mezcla = minf(1.0, _mezcla + delta / 0.55)
+	_mezcla = minf(1.0, _mezcla + delta / (0.35 if pose == Pose.CAMINAR else 0.55))
 	var g := {}
 	for h: String in _giros:
 		g[h] = Vector3.ZERO
@@ -497,6 +505,46 @@ func _animar(delta: float) -> void:
 			g.LeftArm = Vector3(0.05, 0, 0.05)
 			g.Neck = Vector3(0, -0.07, -0.02)
 			g.Head = Vector3(-0.03, -0.09 + sin(_t * 0.5) * 0.06, -0.02)
+		Pose.JARRA:
+			# Las dos manos en la cintura, bien plantada, y el peso va de una cadera a la otra.
+			lugar += Vector3(0.035 + peso * 0.006, -0.004, 0)
+			pies.Left = [Vector3(0.095, 0, -0.02), 0.0, 0.16, 0.0]
+			pies.Right = [Vector3(-0.085, 0, 0.10), 0.0, 0.34, 0.0]
+			g.Hips = Vector3(0, -0.12, 0.080)
+			g.Spine1 = Vector3(-0.03, 0.05, -0.055)
+			g.Spine2 = Vector3(-0.04, 0.05, -0.045 + resp * 0.01)
+			g.RightArm = Vector3(0.42, 0, -0.62)
+			g.RightForeArm = Vector3(-0.35, 0, 1.30)
+			g.LeftArm = Vector3(0.42, 0, 0.62)
+			g.LeftForeArm = Vector3(-0.35, 0, -1.30)
+			g.Neck = Vector3(-0.02, 0.05, 0.02)
+			g.Head = Vector3(-0.04, 0.05, 0.05)
+		Pose.PERFIL:
+			# Tres cuartos: cadera de lado, pierna de adelante estirada y la cara a la cámara.
+			lugar += Vector3(-0.035, -0.006, -0.02)
+			pies.Left = [Vector3(0.015, 0, 0.21), 0.0, -0.20, 0.0]
+			pies.Right = [Vector3(-0.050, 0, -0.05), 0.0, -0.55, 0.0]
+			g.Hips = Vector3(0, -0.52, -0.070)
+			g.Spine1 = Vector3(-0.03, 0.07, 0.05)
+			g.Spine2 = Vector3(-0.05, 0.10, 0.04 + resp * 0.01)
+			g.RightArm = Vector3(0.42, 0, -0.62)
+			g.RightForeArm = Vector3(-0.35, 0, 1.30)
+			g.LeftArm = Vector3(-0.10, 0, 0.12)
+			g.Neck = Vector3(0, 0.14, 0)
+			g.Head = Vector3(-0.03, 0.20, -0.04)
+		Pose.HOMBRO:
+			# De espalda al público, mira por encima del hombro.
+			lugar += Vector3(-0.040, -0.002, 0)
+			pies.Left = [Vector3(0.07, 0, 0.13), 0.0, 0.26, 0.0]
+			pies.Right = [Vector3(-0.07, 0, -0.02), 0.0, 0.12, 0.0]
+			g.Hips = Vector3(0, 0.10, -0.085)
+			g.Spine1 = Vector3(-0.02, 0.22, 0.05)
+			g.Spine2 = Vector3(-0.03, 0.26, 0.05 + resp * 0.01)
+			g.RightArm = Vector3(0.42, 0, -0.62)
+			g.RightForeArm = Vector3(-0.35, 0, 1.30)
+			g.LeftArm = Vector3(0.05, 0, 0.05)
+			g.Neck = Vector3(0, 0.42, 0)
+			g.Head = Vector3(-0.05, 0.62, -0.03)
 		Pose.CELEBRAR:
 			var b := sin(_t * 5.0)
 			# Saluda al público con la derecha.
@@ -577,12 +625,12 @@ func _marcha(g: Dictionary, pies: Dictionary) -> Vector3:
 	var giro := -cos(TAU * f) * largo            # Hacia adelante el lado de la pierna que avanza.
 	var carga := sin(TAU * (f - 0.05))           # 1 con el peso en la izquierda, -1 en la derecha.
 	var tarde := -cos(TAU * (f - 0.04)) * largo  # Los hombros responden un poco después.
-	var ladeo := 0.075
-	g.Hips = Vector3(0.02, giro * 0.11, carga * ladeo)
+	var ladeo := 0.098
+	g.Hips = Vector3(0.02, giro * 0.14, carga * ladeo)
 	g.Spine1 = Vector3(-0.015, -giro * 0.06 - tarde * 0.04, -carga * ladeo * 0.65)
-	g.Spine2 = Vector3(-0.015, -tarde * 0.07, -carga * ladeo * 0.45)
+	g.Spine2 = Vector3(-0.045, -tarde * 0.07, -carga * ladeo * 0.45)
 	# La cabeza deshace lo que gira el tronco: la mirada queda al frente.
-	var resto := Vector3(0.010, giro * 0.05 - tarde * 0.11, -carga * ladeo * 0.10)
+	var resto := Vector3(-0.020, giro * 0.08 - tarde * 0.11, -carga * ladeo * 0.10)
 	g.Neck = -resto * 0.5
 	g.Head = -resto * 0.5
 	var baja := lerpf(0.012, 0.0205, largo)
@@ -646,11 +694,12 @@ func _volar(pies: Dictionary) -> void:
 	for n: String in puesto:
 		if n == "capa" or FALDONES.has(n):
 			var z := []
-			var k := 1.0 - _mezcla if pose != Pose.CAMINAR else 1.0
+			var k := _mezcla if pose == Pose.CAMINAR else 1.0 - _mezcla
 			for l: String in ["Left", "Right"]:
 				_ruedo[l] = pies[l][0].z if pose == Pose.CAMINAR else _ruedo.get(l, 0.0)
 				z.append(_ruedo[l] * k)
 			if n == "capa":
+				(_mallas[n] as MeshInstance3D).get_surface_override_material(0).set_shader_parameter("holgura", 0.0 if _faldon().is_empty() else 0.10)
 				z = [minf(z[0], z[1]) * 0.35, minf(z[0], z[1]) * 0.35]
 			(_telas["%s/%s/%d" % [n, _tela_puesta[puesto.find(n)], aspecto.genero]] as ShaderMaterial).set_shader_parameter("vuelo", Vector2(z[0], z[1]))
 

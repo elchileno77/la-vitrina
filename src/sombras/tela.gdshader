@@ -13,8 +13,12 @@ uniform float metal = 0.0;
 uniform float brillo_borde = 0.25;
 uniform float chispa = 0.0;
 uniform vec2 vuelo = vec2(0.0);  // Cuánto se corre cada pierna, para el ruedo de la falda y la capa.
+uniform float holgura = 0.0;     // La capa sobre un vestido entero cae por fuera de la falda.
 
 void vertex() {
+	float cae = holgura * (1.0 - smoothstep(0.85, 1.32, VERTEX.y));
+	VERTEX.z -= cae * (1.0 - smoothstep(-0.04, 0.08, VERTEX.z));
+	VERTEX.x += cae * 0.6 * clamp(VERTEX.x / 0.12, -1.0, 1.0);
 	float w = clamp((0.95 - VERTEX.y) / 0.85, 0.0, 1.0);
 	VERTEX.z += mix(vuelo.y, vuelo.x, smoothstep(-0.13, 0.13, VERTEX.x)) * w * 0.8;
 }

@@ -7,7 +7,7 @@ Un paquete es un `.zip` de hasta 24 MB. Los del juego están en `biblioteca/`; l
 | Archivo | Qué es |
 |---|---|
 | `ficha.json` | los datos de abajo |
-| `mujer.glb` y/o `hombre.glb` | una malla de hasta 60.000 vértices, con esqueleto y los nombres de huesos del juego (`Head`, `Neck`…) |
+| `mujer.glb` | una malla de hasta 60.000 vértices, con esqueleto y los nombres de huesos del juego (`Head`, `Neck`…) |
 | `hebras.png` | textura con transparencia; en el pelo va en grises, porque el color lo pone el juego |
 
     {"formato": 1, "id": "mi_corte", "nombre": "Mi corte", "tipo": "peinado", "para": ["mujer"], "licencia": "CC0", "origen": "quién lo hizo"}

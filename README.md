@@ -7,7 +7,7 @@ Juego de modas en 3D vertical para celular: eliges prenda y tela, cortas el mold
 `godot --path .` (la primera vez: `godot --headless --path . --import`).
 
 - **Encargos:** 20, cada uno con lo que pide el jurado. Gana quien convence a dos de tres.
-- **Camarín:** cada una de las tres personas puede ser mujer u hombre, con 4 caras, 4 pieles, 12 cortes de mujer u 8 de hombre, 16 colores de pelo con mechas (balayage, rayitos o frontales), 8 colores de ojos, 14 de labios con acabado y volumen, sombra, rubor, delineador, cejas, pestañas, uñas, lentes, aros, collar, guantes y zapatos. Se gira arrastrando el dedo o con «Girar 360°».
+- **Camarín:** tres modelos, cada una con 50 rostros para elegir, forma de ojos, nariz y boca intercambiable, 4 pieles, 12 cortes, 16 colores de pelo con mechas (balayage, rayitos o frontales), 8 colores de ojos, 14 de labios con acabado y volumen, sombra, rubor, delineador, cejas, pestañas, uñas, lentes, aros, collares, pulseras, tiara, cartera, guantes y zapatos. Se gira arrastrando el dedo o con «Girar 360°».
 - **Mis modelos:** cada personaje se guarda con nombre, terminado o en borrador, y se retoma cuando se quiera.
 - **Biblioteca:** los cortes, lentes y colores son paquetes .zip que se cargan (uno o varios) y se eliminan desde el juego. Formato en `docs/BIBLIOTECA.md`.
 - **Versión nueva:** al abrir, el juego consulta las publicaciones de GitHub y ofrece «Actualizar». No envía datos de la persona.

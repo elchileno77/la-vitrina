@@ -10,11 +10,17 @@ func _initialize() -> void:
 	await process_frame
 	j.abrir(int(a[0]) - 1)
 	var sol: Array = j.niveles[int(a[0]) - 1].solucion
+	if a.size() > 1:  # Otra ropa: prenda:tela,prenda:tela,prenda:tela
+		sol = Array(a[1].split(",")).map(func(q: String) -> Array: return Array(q.split(":")))
+		j.partida.nivel.prendas = sol.map(func(q: Array) -> Array: return [q[0]])
+		j.partida.metros = {}
+		for q: Array in sol:
+			j.partida.metros[q[1]] = 20
 	for p: Array in sol:
 		if p[0] != "":
 			j.partida.coser(p[0], p[1], 60)
 	j.escena.persona.vestir_todo(sol)
 	j.desfilar()
-	await create_timer(9.5).timeout
+	await create_timer(17.5).timeout
 	DirAccess.remove_absolute("user://video_desfile.json")
 	quit()

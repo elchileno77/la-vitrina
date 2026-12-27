@@ -32,7 +32,7 @@ func _init() -> void:
 	var sol := _sol
 	sol.rotation = Vector3(-0.80, 0.50, 0)
 	sol.light_color = Color("#fff0dc")
-	sol.light_energy = 0.62
+	sol.light_energy = 0.44
 	sol.shadow_enabled = true
 	sol.shadow_normal_bias = 3.0
 	sol.shadow_bias = 0.14
@@ -41,7 +41,7 @@ func _init() -> void:
 	add_child(sol)
 	_foco.spot_range = 9.0
 	_foco.spot_angle = 24.0
-	_foco.light_energy = 0.40
+	_foco.light_energy = 0.26
 	_foco.light_color = Color("#ffd9e6")
 	_foco.rotation.x = -1.15
 	add_child(_foco)
@@ -50,6 +50,10 @@ func _init() -> void:
 	_suave.omni_range = 5.0
 	_suave.omni_attenuation = 0.6
 	add_child(_suave)
+	_destello.light_energy = 0.0
+	_destello.omni_range = 7.0
+	_destello.light_color = Color("#eef3ff")
+	add_child(_destello)
 	camara.fov = 35.0
 	add_child(camara)
 	_papel.emitting = false
@@ -114,14 +118,15 @@ func portada(modelos: Array, guardados: Array) -> void:
 
 func taller() -> void:
 	persona.position = Vector3.ZERO
+	persona.rotation.y = 0.0
 	encuadrar(Vector3(0, 1.0, 7.9), Vector3(0, 0.20, 0), true)
 
 
 func _iluminar(espejo: bool) -> void:
 	_suave.position = Vector3(0.25, 1.85, 2.3)
 	_suave.light_energy = 0.70 if espejo else 0.0
-	_sol.light_energy = 0.22 if espejo else 0.62
-	_foco.light_energy = 0.12 if espejo else 0.40
+	_sol.light_energy = 0.22 if espejo else 0.44
+	_foco.light_energy = 0.12 if espejo else 0.26
 
 
 ## Camarín: zona 0 cara, 1 zapatos, 3 cuerpo entero, 2 manos. El rostro siempre queda en el cuadro.
@@ -137,7 +142,7 @@ func camarin(zona: int) -> void:
 		1:
 			encuadrar(Vector3(0.9, 0.95, 6.2), Vector3(0, 0.34, 0))
 		2:
-			encuadrar(Vector3(0.35, y * 0.78, 2.9), Vector3(0.04, y * 0.62, 0))
+			encuadrar(Vector3(0.3, y - 0.78, 4.3), Vector3(0, y - 0.90, 0))
 
 
 func encuadrar(lugar: Vector3, mira: Vector3, ya := false) -> void:
@@ -156,6 +161,17 @@ func papelitos() -> void:
 	_papel.emitting = true
 
 
+## Destello de los fotógrafos: suave y espaciado, para que no moleste a la vista.
+func flash() -> void:
+	_destello.position = persona.position + Vector3([-1.6, 1.4, 0.4][_disparos % 3], 1.7, 2.8)
+	_disparos += 1
+	var t := create_tween()
+	t.tween_property(_destello, "light_energy", 0.35, 0.05)
+	t.tween_property(_destello, "light_energy", 0.0, 0.26)
+
+
+var _destello := OmniLight3D.new()
+var _disparos := 0
 var _mira_actual := Vector3(0, 0.4, 0)
 func _process(delta: float) -> void:
 	var k := 1.0 - exp(-3.2 * delta)

@@ -135,7 +135,7 @@ func _siguiente() -> int:
 
 ## Por pestaña: nombre, zona que mira la cámara y rasgos que se eligen.
 const CAMARIN := [
-	["Rostro", 0, ["cara", "forma_nariz", "piel", "rubor"]],
+	["Rostro", 0, ["forma_nariz", "cara", "piel", "rubor"]],
 	["Ojos", 0, ["forma_ojos", "ojos", "sombra", "delineado", "pestanas", "cejas"]],
 	["Labios", 0, ["forma_boca", "labios", "acabado", "volumen"]],
 	["Peinado", 0, ["pelo"]],
@@ -725,21 +725,56 @@ func desfilar() -> void:
 	var m := escena.persona
 	m.pose = Persona.Pose.CAMINAR
 	m.position = Vector3(0, 0, -0.9)
-	escena.encuadrar(Vector3(0.9, 1.35, 3.3), Vector3(0, 0.9, -0.9))
+	m.rotation.y = 0.0
+	_toma = -1
 	_desfile = create_tween()
 	_paso(0.0)
-	_desfile.tween_method(_paso, 0.0, 1.0, 5.6)
+	_desfile.tween_method(_paso, 0.0, 1.0, 5.4)
+	# Al fondo: dos poses, media vuelta para mostrar la espalda y vuelta al frente.
+	var remate: int = [Persona.Pose.JARRA, Persona.Pose.PERFIL][actual % 2]
+	_posar(Persona.Pose.POSAR, Vector3(0, 1.15, 9.8), Vector3(0, 0.90, FONDO), 1.5, true)
+	_posar(remate, Vector3(-0.55, 1.50, 7.3), Vector3(0, 1.33, FONDO), 1.6, true)
 	_desfile.tween_callback(func() -> void:
-		m.pose = Persona.Pose.POSAR
-		sonido.tocar("aplauso")
-		escena.encuadrar(Vector3(0, 1.15, 9.6), Vector3(0, 0.82, 4.6)))
-	_desfile.tween_interval(1.2)
+		m.pose = Persona.Pose.CAMINAR
+		escena.encuadrar(Vector3(0.35, 1.20, 9.9), Vector3(0.35, 0.90, FONDO), true))
+	_desfile.tween_method(_girar, 0.0, PI, 1.7).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	_posar(Persona.Pose.HOMBRO, Vector3(0.55, 1.25, 9.2), Vector3(0.70, 0.92, FONDO), 1.6)
+	_desfile.tween_callback(func() -> void:
+		m.pose = Persona.Pose.CAMINAR
+		escena.encuadrar(Vector3(0, 1.15, 9.8), Vector3(0.1, 0.90, FONDO)))
+	_desfile.tween_method(_girar, PI, TAU, 1.7).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	_posar(Persona.Pose.POSAR, Vector3(0, 1.15, 9.8), Vector3(0, 0.90, FONDO), 0.7)
 	_desfile.tween_callback(_votar)
 	var b := UI.boton("Saltar", UI.CREMA, saltar, 26)
 	b.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	b.position = Vector2(_ui.size.x - 170, 40)
 	b.size = Vector2(146, 72)
 	_ui.add_child(b)
+
+
+const FONDO := 4.6  ## Dónde termina la pasarela.
+const VUELTA := 0.36  ## Radio de la media vuelta: la da caminando.
+var _toma := -1
+
+
+## Encola una pose: cámara, aplauso la primera vez y dos fotos.
+func _posar(pose: int, lugar: Vector3, mira: Vector3, dura: float, corte := false) -> void:
+	_desfile.tween_callback(func() -> void:
+		escena.persona.pose = pose
+		escena.encuadrar(lugar, mira, corte)
+		if corte and pose == Persona.Pose.POSAR:
+			sonido.tocar("aplauso"))
+	_desfile.tween_interval(dura * 0.45)
+	_desfile.tween_callback(escena.flash)
+	_desfile.tween_interval(dura * 0.55)
+
+
+## Media vuelta caminando en un arco: los pies avanzan lo mismo que el cuerpo.
+func _girar(a: float) -> void:
+	var m := escena.persona
+	m.rotation.y = a
+	m.position = Vector3(VUELTA * (1.0 - cos(a)), 0, FONDO + VUELTA * sin(a))
+	m.avance = FONDO + 0.9 + VUELTA * a
 
 
 ## Arranca y frena de a poco, como una persona.
@@ -757,18 +792,31 @@ func _paso(u: float) -> void:
 func _caminar(z: float) -> void:
 	escena.persona.avance = z + 0.9
 	escena.persona.position.z = z
-	var lado := cos((z + 0.9) * 0.75)
-	escena.encuadrar(Vector3(1.0 * lado, 1.30, z + 4.0), Vector3(0, 0.92, z))
+	# Tomas de la pasarela: de frente, a ras de piso, el rostro y de nuevo entera.
+	var u := (z + 0.9) / 5.5
+	var toma := 0 if u < 0.36 else 1 if u < 0.58 else 2 if u < 0.80 else 3
+	var ojos := escena.persona.alto_cara()
+	match toma:
+		0: escena.encuadrar(Vector3(0.75 - u, 1.30, z + 4.3), Vector3(0, 0.92, z), true)
+		1: escena.encuadrar(Vector3(-1.05, 0.55, z + 4.1), Vector3(0, 0.98, z), true)
+		2: escena.encuadrar(Vector3(0.40, ojos - 0.02, z + 1.75), Vector3(0, ojos - 0.13, z), true)
+		3: escena.encuadrar(Vector3(0, 1.15, 9.8), Vector3(0, 0.90, maxf(z, 3.6)), true)
+	if toma != _toma and toma > 0:
+		escena.flash()
+	_toma = toma
 
 
 func saltar() -> void:
 	if estado == Estado.DESFILE:
-		_caminar(4.6)
-		escena.encuadrar(Vector3(0, 1.15, 9.6), Vector3(0, 0.82, 4.6), true)
+		_caminar(FONDO)
+		escena.persona.pose = Persona.Pose.POSAR
+		escena.encuadrar(Vector3(0, 1.15, 9.8), Vector3(0, 0.90, FONDO), true)
 		_votar()
 
 
 func _votar() -> void:
+	escena.persona.rotation.y = 0.0
+	escena.persona.position = Vector3(0, 0, FONDO)
 	_cambiar(Estado.RESULTADO)
 	var total := partida.total()
 	var gana := partida.gana()
