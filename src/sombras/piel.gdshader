@@ -12,7 +12,15 @@ uniform float delineado = 0.0;
 uniform float claridad = 1.0;
 uniform vec4 cabello : source_color = vec4(0.05, 0.03, 0.02, 1.0);
 
+instance uniform float tope = 9.0;  // Más arriba de esta altura no se dibuja.
+varying float altura;
+
+void vertex() {
+	altura = VERTEX.y;
+}
+
 void fragment() {
+	if (altura > tope) discard;
 	vec3 c = texture(piel, UV).rgb * claridad;
 	vec3 q = texture(maquillaje, UV).rgb;
 	vec3 d = texture(detalle, UV).rgb;

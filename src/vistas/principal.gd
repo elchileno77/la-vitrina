@@ -705,7 +705,8 @@ func desfilar() -> void:
 	m.position = Vector3(0, 0, -0.9)
 	escena.encuadrar(Vector3(0.9, 1.35, 3.3), Vector3(0, 0.9, -0.9))
 	_desfile = create_tween()
-	_desfile.tween_method(_caminar, -0.9, 4.6, 5.0)
+	_paso(0.0)
+	_desfile.tween_method(_paso, 0.0, 1.0, 5.6)
 	_desfile.tween_callback(func() -> void:
 		m.pose = Persona.Pose.POSAR
 		sonido.tocar("aplauso")
@@ -719,7 +720,20 @@ func desfilar() -> void:
 	_ui.add_child(b)
 
 
+## Arranca y frena de a poco, como una persona.
+func _paso(u: float) -> void:
+	const R := 0.12
+	var v := 1.0 / (1.0 - R)
+	var x := v * (u - R / 2.0)
+	if u < R:
+		x = v * u * u / (2.0 * R)
+	elif u > 1.0 - R:
+		x = 1.0 - v * (1.0 - u) * (1.0 - u) / (2.0 * R)
+	_caminar(-0.9 + 5.5 * x)
+
+
 func _caminar(z: float) -> void:
+	escena.persona.avance = z + 0.9
 	escena.persona.position.z = z
 	var lado := cos((z + 0.9) * 0.75)
 	escena.encuadrar(Vector3(1.0 * lado, 1.30, z + 4.0), Vector3(0, 0.92, z))

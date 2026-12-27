@@ -12,6 +12,12 @@ uniform float rugosidad = 0.88;
 uniform float metal = 0.0;
 uniform float brillo_borde = 0.25;
 uniform float chispa = 0.0;
+instance uniform vec2 vuelo = vec2(0.0);  // Cuánto se corre cada pierna, para el ruedo de la falda y la capa.
+
+void vertex() {
+	float w = clamp((0.95 - VERTEX.y) / 0.85, 0.0, 1.0);
+	VERTEX.z += mix(vuelo.y, vuelo.x, smoothstep(-0.13, 0.13, VERTEX.x)) * w * 0.8;
+}
 
 vec3 inclinar(vec3 n, vec3 p, vec2 uv, vec3 m) {
 	vec3 px = dFdx(p); vec3 py = dFdy(p); vec2 ux = dFdx(uv); vec2 uy = dFdy(uv);

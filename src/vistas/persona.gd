@@ -21,9 +21,29 @@ var _esq: Skeleton3D
 var _raiz: Node3D
 var _mallas := {}
 var _hueso := {}
-var _giros := {}  ## Gesto actual por hueso, en ejes del cuerpo (euler).
+## Metros que avanza con dos pasos. El paso sale de la distancia y no del reloj: así el pie no resbala.
+const ZANCADA := 5.5 / 4.5
+const APOYO := 0.62          ## Parte del ciclo en que el pie está en el suelo.
+const CONTACTO := 0.27       ## Qué tan adelante cae el talón.
+const TALON := Vector3(0, -0.094, -0.05)  ## Del tobillo al punto en que pivota el talón.
+## Inclinación del pie en el ciclo (grados, + es punta abajo): cae el talón, apoya plano, despega y cuelga.
+const PIE := [[-0.10, -10.0], [-0.03, -16.0], [0.0, -16.0], [0.07, -3.0], [0.12, 0.0], [0.33, 0.0], [0.48, 17.0], [0.56, 35.0], [0.62, 50.0], [0.70, 46.0], [0.80, 14.0], [0.90, -10.0], [0.97, -16.0], [1.0, -16.0], [1.07, -3.0]]
+
+var avance := -1.0  ## Metros recorridos en la pasarela; -1 camina en el lugar.
+var _giros := {}  ## Gesto actual por hueso, en ejes del cuerpo (cuaternión).
+var _antes := {}  ## Gesto que tenía al cambiar de pose, para pasar de uno a otro sin salto.
+var _pose_antes := -1
+var _mezcla := 1.0
+var _rest := {}   ## Pose original de cada hueso, y sus giros ya listos para animar.
+var _rep := {}
+var _base := {}
+var _ruedo := {}  ## Dónde quedó cada pierna al dejar de caminar.
+var _codo := {}  ## Cuánto trae doblado el codo cada cuerpo.
+var _lugar := Vector3.ZERO
+var _lugar_antes := Vector3.ZERO
 var _caido := {}  ## Giro que baja cada brazo desde la pose en que se hizo la ropa.
 var _dedos := {}  ## Dedos relajados y juntos, calculados una vez por cuerpo.
+var _dedos_puestos := false
 var _t := 0.0
 var _salto := 0.0
 var _tela_puesta: Array = ["", "", ""]
@@ -113,21 +133,30 @@ func _cargar() -> void:
 		_vestir_malla(String(m.name), m)
 	for i in _esq.get_bone_count():
 		_hueso[_esq.get_bone_name(i)] = i
-		_giros[_esq.get_bone_name(i)] = Vector3.ZERO
+		var h := _esq.get_bone_name(i)
+		var p := _esq.get_bone_parent(i)
+		_giros[h] = Quaternion.IDENTITY
+		_rest[h] = _esq.get_bone_global_rest(i)
+		_rep[h] = Basis(_rest[h].basis).orthonormalized()
+		_base[h] = _esq.get_bone_global_rest(p).basis.orthonormalized().inverse() if p >= 0 else Basis.IDENTITY
 	for l: String in ["Left", "Right"]:
 		var d := _reposo(l + "ForeArm").origin - _reposo(l + "Arm").origin
 		var meta := BRAZO_CAIDO * Vector3(signf(d.x), 1, 1)
 		_caido[l] = Quaternion(d.normalized(), meta.normalized())
+		var ante: Vector3 = _caido[l] * (_reposo(l + "Hand").origin - _reposo(l + "ForeArm").origin)
+		_codo[l] = atan2(ante.z, -ante.y)
 	_relajar_manos()
 	for p in 3:
 		if puesto[p] != "":
 			_poner_tela(puesto[p], _tela_puesta[p])
-	_animar(1.0)
+	_pose_antes = -1
+	_animar(0.0)
 
 
 ## La mano viene abierta, como la necesita el modelado. Aquí se juntan los dedos y se curvan, más hacia el meñique.
 func _relajar_manos() -> void:
 	_dedos.clear()
+	_dedos_puestos = false
 	for l: String in ["Left", "Right"]:
 		var mano := _reposo(l + "Hand").origin
 		var palma := (_reposo(l + "HandIndex1").origin - mano).cross(_reposo(l + "HandPinky1").origin - mano).normalized()
@@ -147,7 +176,7 @@ func _relajar_manos() -> void:
 
 
 func _reposo(hueso: String) -> Transform3D:
-	return _esq.get_bone_global_rest(_hueso[hueso])
+	return _rest[hueso]
 
 
 ## Materiales que no son tela elegida por el jugador.
@@ -163,7 +192,7 @@ func _vestir_malla(n: String, m: MeshInstance3D) -> void:
 			"pestana":
 				mat = _vello(DIR + n + ".png", Color("#0b0808"))
 			"malla":
-				mat = _plano("malla", Color("#26232b"), 0.9)
+				mat = _interior()
 			"camisa_int":
 				mat = _plano("camisa_int", Color("#ece7df"), 0.8)
 			"corbata":
@@ -178,6 +207,15 @@ func _vestir_malla(n: String, m: MeshInstance3D) -> void:
 				mat = _liso(DIR + n + ".png", 0.15, true)
 		if mat:
 			m.set_surface_override_material(s, mat)
+
+
+static func _interior() -> ShaderMaterial:
+	if not _hechos.has("malla"):
+		var m := ShaderMaterial.new()
+		m.shader = preload("res://src/sombras/malla.gdshader")
+		m.set_shader_parameter("color", Color("#26232b"))
+		_hechos["malla"] = m
+	return _hechos["malla"]
 
 
 static func _plano(id: String, c: Color, rugoso: float, metal := 0.0) -> StandardMaterial3D:
@@ -282,6 +320,11 @@ func _mostrar() -> void:
 	ver.append("pelo_" + aspecto.pelo)
 	for n: String in _mallas:
 		_mallas[n].visible = n in ver
+	# Bajo la falda larga solo se dibuja lo que asoma por el ruedo.
+	_mallas.piernas.set_instance_shader_parameter("tope", 0.30 if puesto[1] == "falda" else 9.0)
+	_mallas.malla.set_instance_shader_parameter("desde", 1.02 if puesto[1] == "falda" else -9.0)
+	if puesto[1] == "falda" and _mallas.has("malla_pierna"):
+		_mallas.malla_pierna.visible = false
 	_pelo.set_shader_parameter("corte", {"sombrero": -0.075, "boina": -0.060}.get(puesto[2], 9.0))
 	_pelo.set_shader_parameter("caida", {"sombrero": -0.12, "boina": -0.25}.get(puesto[2], 0.0))
 
@@ -294,73 +337,64 @@ func estrenar() -> void:
 func _process(delta: float) -> void:
 	_t += delta
 	_salto = move_toward(_salto, 0.0, delta * 2.6)
-	_animar(1.0 - exp(-8.0 * delta))
+	_animar(delta)
 	var r := sin(_salto * PI) * 0.018
 	_esq.scale = Vector3(1.0 + r, 1.0 - r, 1.0 + r)
 
 
-func _animar(k: float) -> void:
+func _animar(delta: float) -> void:
+	if pose != _pose_antes:
+		_mezcla = 0.0 if _pose_antes >= 0 and pose != Pose.CAMINAR else 1.0
+		_antes = _giros.duplicate()
+		_lugar_antes = _lugar
+		_pose_antes = pose
+	_mezcla = minf(1.0, _mezcla + delta / 0.55)
 	var g := {}
 	for h: String in _giros:
 		g[h] = Vector3.ZERO
-	var alto := 0.0
 	var resp := sin(_t * 1.7)
 	var peso := sin(_t * 0.55)
+	var lugar := Vector3(0, -0.008, 0)
+	# Cada pie: dónde está el tobillo respecto al suelo bajo la cadera, inclinación, giro hacia afuera y doblez de los dedos.
+	var pies := {Left = [Vector3(0.085, 0, 0), 0.0, 0.16, 0.0], Right = [Vector3(-0.085, 0, 0), 0.0, 0.16, 0.0]}
 	g.Spine1 = Vector3(resp * 0.008, 0, 0)
-	g.LeftForeArm = Vector3(-0.16, 0, 0)
-	g.RightForeArm = Vector3(-0.16, 0, 0)
+	# Codos apenas doblados, colgando.
+	for l: String in ["Left", "Right"]:
+		g[l + "ForeArm"] = Vector3(_codo[l] - 0.30, 0, 0)
 	match pose:
 		Pose.QUIETO:
-			# Peso en una pierna, que cambia despacio.
-			g.Hips = Vector3(0, 0, peso * 0.035)
-			g.LeftUpLeg = Vector3(-0.05 * maxf(0.0, -peso), 0, -peso * 0.035)
-			g.RightUpLeg = Vector3(-0.05 * maxf(0.0, peso), 0, -peso * 0.035)
-			g.LeftLeg = Vector3(0.10 * maxf(0.0, -peso), 0, 0)
-			g.RightLeg = Vector3(0.10 * maxf(0.0, peso), 0, 0)
+			# Peso en una pierna, que cambia despacio; los pies no se mueven.
+			lugar += Vector3(peso * 0.030, 0, 0)
+			pies.Left[0].z = 0.05
+			g.Hips = Vector3(0, 0, peso * 0.045)
 			g.Spine1 += Vector3(0, 0, -peso * 0.05)
 			g.Neck = Vector3(0, sin(_t * 0.43) * 0.10, peso * 0.02)
 			g.Head = Vector3(resp * 0.008, sin(_t * 0.43) * 0.12, 0)
 		Pose.CAMINAR:
-			var f := _t * 5.6
-			for l: String in ["Left", "Right"]:
-				var s := sin(f if l == "Left" else f + PI)
-				var c := cos(f if l == "Left" else f + PI)
-				var signo := 1.0 if l == "Left" else -1.0
-				# Un pie delante del otro, como en pasarela.
-				g[l + "UpLeg"] = Vector3(-s * 0.40 - 0.05, 0, -signo * 0.065)
-				g[l + "Leg"] = Vector3(0.08 + maxf(0.0, c) * 0.66, 0, 0)
-				g[l + "Foot"] = Vector3(-maxf(0.0, s) * 0.16 + maxf(0.0, -s) * 0.26, 0, 0)
-				g[l + "Arm"] = Vector3(s * 0.30, 0, signo * 0.03)
-				g[l + "ForeArm"] = Vector3(-0.22 - maxf(0.0, -s) * 0.16, 0, 0)
-			g.Hips = Vector3(0, sin(f) * 0.11, cos(f) * 0.055)
-			g.Spine1 = Vector3(-0.02, -sin(f) * 0.10, -cos(f) * 0.04)
-			g.Spine2 = Vector3(-0.02, -sin(f) * 0.10, -cos(f) * 0.03)
-			g.Head = Vector3(0.02, sin(f) * 0.07, 0)
-			alto = -0.030 + absf(cos(f)) * 0.024
+			lugar = _marcha(g, pies)
 		Pose.POSAR:
-			g.Hips = Vector3(0, 0.20, 0.06)
-			g.Spine1 = Vector3(-0.02, 0.05, -0.06)
-			g.Spine2 = Vector3(-0.03, 0.05, -0.06 + resp * 0.01)
-			g.LeftUpLeg = Vector3(-0.20, 0, 0.02)
-			g.LeftLeg = Vector3(0.26, 0, 0)
-			g.LeftFoot = Vector3(-0.06, 0, 0)
-			g.RightUpLeg = Vector3(0.04, 0, -0.07)
+			# Todo el peso en la derecha, la izquierda adelante y suelta.
+			lugar += Vector3(-0.045, -0.002, 0)
+			pies.Left = [Vector3(0.07, 0, 0.17), 0.0, 0.30, 0.0]
+			pies.Right = [Vector3(-0.07, 0, -0.02), 0.0, 0.14, 0.0]
+			g.Hips = Vector3(0, 0.10, -0.085)
+			g.Spine1 = Vector3(-0.02, 0.02, 0.06)
+			g.Spine2 = Vector3(-0.03, 0.02, 0.05 + resp * 0.01)
 			# Mano en la cadera.
 			g.RightArm = Vector3(0.42, 0, -0.62)
 			g.RightForeArm = Vector3(-0.35, 0, 1.30)
 			g.LeftArm = Vector3(0.05, 0, 0.05)
-			g.Neck = Vector3(0, -0.13, 0.03)
-			g.Head = Vector3(-0.03, -0.16, 0.03)
+			g.Neck = Vector3(0, -0.07, -0.02)
+			g.Head = Vector3(-0.03, -0.09 + sin(_t * 0.5) * 0.06, -0.02)
 		Pose.CELEBRAR:
 			var b := sin(_t * 6.5)
 			for l: String in ["Left", "Right"]:
 				var signo := 1.0 if l == "Left" else -1.0
 				g[l + "Arm"] = Vector3(-0.55, 0, signo * 0.75)
 				g[l + "ForeArm"] = Vector3(-1.55 + b * 0.10 * signo, 0, 0)
+			lugar += Vector3(-b * 0.02, -0.012, 0)
 			g.Spine2 = Vector3(-0.04, 0, b * 0.04)
 			g.Hips = Vector3(0, 0, -b * 0.035)
-			g.LeftUpLeg = Vector3(0, 0, b * 0.035)
-			g.RightUpLeg = Vector3(0, 0, b * 0.035)
 			g.Head = Vector3(-0.06, 0, b * 0.05)
 		Pose.PENA:
 			g.Spine = Vector3(0.05, 0, 0)
@@ -370,31 +404,142 @@ func _animar(k: float) -> void:
 			g.Head = Vector3(0.20, sin(_t * 1.3) * 0.12, 0)
 			g.LeftArm = Vector3(-0.10, 0, 0)
 			g.RightArm = Vector3(-0.10, 0, 0)
-	# La falda no tiene física: pasos más cortos para que la pierna no la atraviese.
-	if puesto[1] == "falda":
-		for h: String in ["LeftUpLeg", "RightUpLeg", "LeftLeg", "RightLeg"]:
-			g[h] *= 0.25
 	# Las palmas miran hacia el cuerpo; el giro se reparte para no retorcer la manga.
 	for l: String in ["Left", "Right"]:
 		var lado := -1.0 if l == "Left" else 1.0
 		g[l + "Arm"] += Vector3(0, lado * 0.16, 0)
 		g[l + "ForeArm"] += Vector3(0, lado * 0.05, 0)
 		g[l + "Hand"] += Vector3(0, lado * 0.20, 0)
+	for h: String in g:
+		g[h] = Quaternion.from_euler(g[h])
+	for l: String in ["Left", "Right"]:
+		_pierna(g, l, lugar, pies[l])
+	var k := smoothstep(0.0, 1.0, _mezcla)
+	_lugar = _lugar_antes.lerp(lugar, k)
 	for h: String in _giros:
-		_giros[h] = (_giros[h] as Vector3).lerp(g[h], k)
+		_giros[h] = (_antes[h] as Quaternion).slerp(g[h], k) if k < 1.0 else g[h]
 		var i: int = _hueso[h]
-		var rep := _esq.get_bone_global_rest(i).basis.orthonormalized()
-		var p := _esq.get_bone_parent(i)
-		var base := _esq.get_bone_global_rest(p).basis.orthonormalized() if p >= 0 else Basis.IDENTITY
-		var giro: Basis = _dedos.get(h, Basis.from_euler(_giros[h]))
+		# Los dedos no cambian: se ponen una vez.
+		if _dedos.has(h):
+			if not _dedos_puestos:
+				_esq.set_bone_pose_rotation(i, ((_base[h] as Basis) * _dedos[h] * _rep[h]).get_rotation_quaternion())
+			continue
+		var giro := Basis(_giros[h] as Quaternion)
 		for l: String in _caido:
 			var q := Basis(_caido[l] as Quaternion)
 			if h == l + "Arm":
 				giro = giro * q
 			elif h == l + "ForeArm" or h == l + "Hand":
 				giro = q.inverse() * giro * q
-		_esq.set_bone_pose_rotation(i, (base.inverse() * giro * rep).get_rotation_quaternion())
-	_esq.position.y = lerpf(_esq.position.y, alto, k)
+		_esq.set_bone_pose_rotation(i, ((_base[h] as Basis) * giro * _rep[h]).get_rotation_quaternion())
+	_dedos_puestos = true
+	_esq.position = _lugar
+	_volar(pies)
+
+
+## Un ciclo de caminata. Los ángulos parten de tablas de marcha humana; de la pasarela actual toma los pies
+## casi en línea, los brazos quietos y la mirada fija. Devuelve cuánto se corre la cadera.
+func _marcha(g: Dictionary, pies: Dictionary) -> Vector3:
+	var metros := avance if avance >= 0.0 else _t * 1.1
+	var ella: bool = aspecto.genero == Aspecto.MUJER
+	# Con falda larga, pasos más cortos.
+	var largo := 0.62 if puesto[1] == "falda" else 1.0
+	var f := metros / (ZANCADA * largo) + 0.30
+	for l: String in ["Left", "Right"]:
+		var signo := 1.0 if l == "Left" else -1.0
+		var c := fposmod(f + (0.0 if l == "Left" else 0.5), 1.0)
+		var z := CONTACTO - ZANCADA * c
+		var alto := 0.0
+		var dedos := 0.8
+		if c > APOYO:
+			var u := (c - APOYO) / (1.0 - APOYO)
+			var fin := CONTACTO - ZANCADA * APOYO
+			z = fin * (2 * u * u * u - 3 * u * u + 1) + CONTACTO * (3 * u * u - 2 * u * u * u) - 0.30 * ((u * u * u - 2 * u * u + u) + (u * u * u - u * u))
+			alto = 0.035 * pow(sin(PI * u), 2.0)
+			dedos = 0.8 * (1.0 - smoothstep(0.0, 0.4, u))
+		pies[l] = [Vector3(signo * (0.045 if ella else 0.075), alto, z * largo), _inclinacion(c) * largo, 0.14 if ella else 0.20, dedos]
+		# El brazo va con la pierna contraria y el codo lo sigue un poco después.
+		g[l + "Arm"] = Vector3(0.06 + 0.23 * cos(TAU * c) * largo, 0, signo * 0.03)
+		g[l + "ForeArm"] = Vector3(_codo[l] - 0.30 + 0.13 * cos(TAU * (c - 0.07)) * largo, 0, 0)
+		g[l + "Hand"] = Vector3(0.05 * cos(TAU * (c - 0.14)), 0, 0)
+	var giro := -cos(TAU * f) * largo            # Hacia adelante el lado de la pierna que avanza.
+	var carga := sin(TAU * (f - 0.05))           # 1 con el peso en la izquierda, -1 en la derecha.
+	var tarde := -cos(TAU * (f - 0.04)) * largo  # Los hombros responden un poco después.
+	var ladeo := 0.075 if ella else 0.040
+	g.Hips = Vector3(0.02, giro * 0.11, carga * ladeo)
+	g.Spine1 = Vector3(-0.015, -giro * 0.06 - tarde * 0.04, -carga * ladeo * 0.65)
+	g.Spine2 = Vector3(-0.015, -tarde * 0.07, -carga * ladeo * 0.45)
+	# La cabeza deshace lo que gira el tronco: la mirada queda al frente.
+	var resto := Vector3(0.010, giro * 0.05 - tarde * 0.11, -carga * ladeo * 0.10)
+	g.Neck = -resto * 0.5
+	g.Head = -resto * 0.5
+	var baja := lerpf(0.012, 0.0205, largo)
+	return Vector3(carga * (0.022 if ella else 0.026), -baja - 0.0135 * largo * cos(2.0 * TAU * (f - 0.02)), 0)
+
+
+static func _inclinacion(c: float) -> float:
+	for i in range(1, PIE.size() - 2):
+		if c <= PIE[i + 1][0] and c >= PIE[i][0]:
+			if PIE[i][1] == PIE[i + 1][1]:
+				return deg_to_rad(PIE[i][1])
+			return deg_to_rad(cubic_interpolate_in_time(PIE[i][1], PIE[i + 1][1], PIE[i - 1][1], PIE[i + 2][1], (c - PIE[i][0]) / (PIE[i + 1][0] - PIE[i][0]), PIE[i + 1][0] - PIE[i][0], PIE[i - 1][0] - PIE[i][0], PIE[i + 2][0] - PIE[i][0]))
+	return 0.0
+
+
+## Lleva el pie a su lugar: dobla cadera y rodilla lo que haga falta (cinemática inversa de dos huesos).
+func _pierna(g: Dictionary, l: String, lugar: Vector3, pie: Array) -> void:
+	var cadera := _reposo("Hips").origin
+	var muslo := _reposo(l + "UpLeg").origin
+	var rodilla := _reposo(l + "Leg").origin
+	var tobillo := _reposo(l + "Foot").origin
+	var signo := 1.0 if l == "Left" else -1.0
+	var tronco := Basis(g.Hips as Quaternion)
+	var planta := Basis.from_euler(Vector3(pie[1], signo * pie[2], 0))
+	# El pie pivota en el talón si cae y en la bola si despega.
+	var pivote := _reposo(l + "ToeBase").origin - tobillo
+	pivote.y = -tobillo.y
+	if pie[1] < 0.0:
+		pivote = TALON
+	var recto := Basis(Vector3.UP, signo * pie[2])
+	var meta: Vector3 = Vector3(pie[0].x, pie[0].y + tobillo.y, pie[0].z + muslo.z) + recto * pivote - planta * pivote
+	var desde := cadera + tronco * (muslo - cadera)
+	var a := rodilla - muslo
+	var b := tobillo - rodilla
+	var d := meta - lugar - desde
+	var n := clampf(d.length(), absf(a.length() - b.length()) + 0.01, (a.length() + b.length()) * 0.9995)
+	var eje := d.normalized()
+	var frente := recto * Vector3(signo * 0.04, 0, 1)
+	frente = (frente - eje * frente.dot(eje)).normalized()
+	var x := (a.length_squared() - b.length_squared() + n * n) / (2.0 * n)
+	var va := eje * x + frente * sqrt(maxf(0.0, a.length_squared() - x * x))
+	var vb := eje * n - va
+	var lateral := eje.cross(frente).normalized()
+	var m := _marco(va, lateral) * _marco(a, Vector3.LEFT).inverse()
+	var c := _marco(vb, lateral) * _marco(b, Vector3.LEFT).inverse()
+	g[l + "UpLeg"] = (tronco.inverse() * m).get_rotation_quaternion()
+	g[l + "Leg"] = (m.inverse() * c).get_rotation_quaternion()
+	g[l + "Foot"] = (c.inverse() * planta).get_rotation_quaternion()
+	g[l + "ToeBase"] = Quaternion.from_euler(Vector3(-maxf(0.0, pie[1]) * pie[3], 0, 0))
+
+
+static func _marco(eje: Vector3, lado: Vector3) -> Basis:
+	var y := eje.normalized()
+	var z := lado.cross(y).normalized()
+	return Basis(y.cross(z), y, z)
+
+
+## La falda y la capa no tienen física: el ruedo acompaña a cada pierna para que no las atraviese.
+func _volar(pies: Dictionary) -> void:
+	for n: String in ["falda", "capa"]:
+		if n in puesto:
+			var z := []
+			var k := 1.0 - _mezcla if pose != Pose.CAMINAR else 1.0
+			for l: String in ["Left", "Right"]:
+				_ruedo[l] = pies[l][0].z if pose == Pose.CAMINAR else _ruedo.get(l, 0.0)
+				z.append(_ruedo[l] * k)
+			if n == "capa":
+				z = [minf(z[0], z[1]) * 0.35, minf(z[0], z[1]) * 0.35]
+			(_mallas[n] as MeshInstance3D).set_instance_shader_parameter("vuelo", Vector2(z[0], z[1]))
 
 
 ## Alto de los ojos, para encuadrar la cara.

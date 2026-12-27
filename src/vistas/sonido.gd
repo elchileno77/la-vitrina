@@ -51,3 +51,11 @@ func activar(si: bool) -> void:
 	activo = si
 	if not _pista.is_empty():
 		musica(_pista)
+
+
+## Al cerrar, suelta lo que esté sonando.
+func _exit_tree() -> void:
+	for n in get_children():
+		if n is AudioStreamPlayer:
+			n.stop()
+			n.stream = null

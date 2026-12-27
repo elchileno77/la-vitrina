@@ -17,3 +17,13 @@ No coincide en mecánica ni en decisión con las 21 fichas del catálogo de Tall
 - La ropa tiene la caída simulada en Blender y en el juego se mueve con el esqueleto; no hay tela viva. Con falda, las piernas dan pasos más cortos para no atravesarla.
 - El pelo no se mueve solo.
 - Falta probarlo en un teléfono real y con personas.
+
+## Caminata
+
+Es propia, sin capturas de movimiento ajenas. El paso sale de la distancia recorrida y cada pierna se calcula desde el pie, así que lo apoyado no resbala. Referencias:
+
+- Ángulos de cadera, rodilla y tobillo por fase: tabla de marcha normal, <https://pmc.ncbi.nlm.nih.gov/articles/PMC555760/table/T3>.
+- Pasarela actual, con menos cruce de piernas: *Classification of Fashion Models' Walking Styles* (Sensors, 2024), <https://www.ncbi.nlm.nih.gov/pmc/articles/PMC11207723/>.
+- Rasgos de pasarela, con brazos más quietos: *Biomechanical strategies to maximize gait attractiveness among women* (2023), <https://www.ncbi.nlm.nih.gov/pmc/articles/PMC9932886/>.
+
+La falda y la capa no tienen física: el ruedo sigue a las piernas desde el sombreador.

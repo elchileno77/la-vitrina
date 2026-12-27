@@ -23,6 +23,7 @@ Juego de modas en 3D vertical para celular: eliges prenda y tela, cortas el mold
 
     godot --headless --path . -s tests/test_nucleo.gd
     godot --headless --path . -s tests/test_flujo.gd
+    godot --headless --path . -s tests/test_caminata.gd      # que el pie no resbale y las articulaciones sean humanas
     godot --headless --path . -s tools/recorrido.gd -- 9     # juega el encargo 9 completo, con toques
     godot --path . --resolution 450x800 -s tools/fotos_camarin.gd   # fotos en build/fotos
     godot --path . --resolution 450x800 -s tools/medir.gd    # cuadros por segundo
