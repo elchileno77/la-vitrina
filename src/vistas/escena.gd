@@ -12,10 +12,14 @@ var _papel := CPUParticles3D.new()
 var _foco := SpotLight3D.new()
 var _sol := DirectionalLight3D.new()
 var _suave := OmniLight3D.new()  ## Luz de espejo del camarín.
+var _sala: Node3D
+var _telon := MeshInstance3D.new()  ## Fondo propio de la portada.
+var _contornos: Array[OmniLight3D] = []
 
 
 func _init() -> void:
-	var sala: Node = (load("res://assets/modelos/escenario.glb") as PackedScene).instantiate()
+	var sala: Node3D = (load("res://assets/modelos/escenario.glb") as PackedScene).instantiate()
+	_sala = sala
 	add_child(sala)
 	# Solo las personas dan sombra: la sala se la daría a sí misma, con rayas.
 	for m: MeshInstance3D in sala.find_children("*", "MeshInstance3D", true, false):
@@ -57,6 +61,25 @@ func _init() -> void:
 	add_child(_destello)
 	camara.fov = 35.0
 	add_child(camara)
+	var pano := QuadMesh.new()
+	pano.size = Vector2(5.0, 4.6)
+	var tinte := ShaderMaterial.new()
+	tinte.shader = preload("res://src/sombras/telon.gdshader")
+	_telon.mesh = pano
+	_telon.material_override = tinte
+	_telon.position = Vector3(0, 1.55, -1.7)
+	_telon.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_telon.visible = false
+	add_child(_telon)
+	for x: float in [-1.5, 1.5]:  # Desde atrás: dibujan el borde del pelo y los hombros.
+		var c := OmniLight3D.new()
+		c.position = Vector3(x, 2.5, -1.2)
+		c.light_color = Color("#ffc98f")
+		c.light_energy = 1.5
+		c.omni_range = 3.4
+		c.visible = false
+		_contornos.append(c)
+		add_child(c)
 	_papel.emitting = false
 	_papel.one_shot = true
 	_papel.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -86,7 +109,15 @@ func _init() -> void:
 	add_child(_papel)
 
 
+func _de_gala(si: bool) -> void:
+	_sala.visible = not si
+	_telon.visible = si
+	for c in _contornos:
+		c.visible = si
+
+
 func poner(aspecto: Dictionary, piezas: Array = []) -> void:
+	_de_gala(false)
 	_iluminar(false)
 	for m in _extras:
 		m.queue_free()
@@ -109,6 +140,7 @@ func portada(modelos: Array, guardados: Array) -> void:
 				muestra[k][0] = libre  # Que no salga dos veces la misma modelo.
 		muestra[i] = guardados[i]
 	poner(modelos[int(muestra[0][0])], muestra[0][1])
+	_de_gala(true)
 	persona.position = Vector3(0, 0, 0.55)
 	persona.rotation.y = 0.10
 	persona.pose = Persona.Pose.POSAR
@@ -117,14 +149,14 @@ func portada(modelos: Array, guardados: Array) -> void:
 		var otra := Persona.new(modelos[int(muestra[i][0])], 1.7 * i)
 		add_child(otra)
 		otra.vestir_todo(muestra[i][1])
-		otra.position = Vector3(0.66 * lado, 0, -0.25)
+		otra.position = Vector3(0.46 * lado, 0, -0.05)
 		otra.rotation.y = -0.30 * lado
 		otra.pose = Persona.Pose.POSAR
 		_extras.append(otra)
 	_suave.position = Vector3(1.3, 2.5, 3.0)
 	_suave.light_energy = 0.62
 	_sol.light_energy = 0.26
-	encuadrar(Vector3(0, 1.38, 7.6), Vector3(0, 1.05, 0), true, 29.0)
+	encuadrar(Vector3(0, 1.50, 6.7), Vector3(0, 1.36, 0.3), true, 22.5)
 
 
 func taller(ya := true) -> void:
