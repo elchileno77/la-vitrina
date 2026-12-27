@@ -10,6 +10,8 @@ uniform vec4 rubor : source_color = vec4(0.0);
 uniform vec4 unas : source_color = vec4(0.0);
 uniform float delineado = 0.0;
 uniform float claridad = 1.0;
+uniform vec3 tono = vec3(1.0);
+uniform float terso = 0.0;  // Quita las manchas anchas de la foto de la cara y deja poros y pliegues finos.
 uniform vec4 cabello : source_color = vec4(0.05, 0.03, 0.02, 1.0);
 
 uniform float tope = 9.0;  // Más arriba de esta altura no se dibuja.
@@ -21,7 +23,14 @@ void vertex() {
 
 void fragment() {
 	if (altura > tope) discard;
-	vec3 c = texture(piel, UV).rgb * claridad;
+	vec3 c = texture(piel, UV).rgb;
+	if (terso > 0.0) {
+		vec3 bajo = textureLod(piel, UV, 4.5).rgb;
+		vec3 media = vec3(0.118, 0.046, 0.026);
+		float zona = smoothstep(0.76, 0.80, UV.x) * (1.0 - smoothstep(0.93, 0.97, UV.x)) * smoothstep(0.36, 0.41, UV.y) * (1.0 - smoothstep(0.62, 0.67, UV.y));
+		c *= mix(vec3(1.0), clamp(media / max(bajo, vec3(0.004)), 0.6, 1.7), zona * terso);
+	}
+	c *= claridad * tono;
 	vec3 q = texture(maquillaje, UV).rgb;
 	// R guarda la distancia al borde del labio (0,5 = borde): el contorno sale parejo de cerca y de lejos.
 	q.r = smoothstep(0.47, 0.60, q.r);

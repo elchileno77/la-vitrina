@@ -17,5 +17,24 @@ P = np.array([PESO[n] for n in RASGOS]); C = np.array([receta() for _ in range(6
 while len(eleg) < N: i = int(np.argmax(np.where(np.abs(X).sum(1) < 55, d, 0))); eleg.append(i); d = np.minimum(d, np.linalg.norm(X - X[i], axis=1))
 E = X[eleg]; D = np.linalg.norm(E[:, None] - E[None], axis=2) + np.eye(N) * 99; print("RECETAS", N, "distancia mínima", round(D.min(), 1))
 piel = [3 if w[0] > .42 else 1 if w[0] > .15 else 2 if w[1] > .4 else 0 if w[2] > .4 else 1 for w in C[eleg]]
-f = "extends RefCounted\n## 50 rostros inventados: cada receta mezcla rasgos sobre la cara base. Lo escribe tools/caras.py; no editar a mano.\n\nconst RASGOS: Array[String] = [%s]\n## Tono de piel sugerido para cada una (al azar lo usa casi siempre).\nconst PIEL: Array[int] = %s\nconst RECETAS: Array[Array] = [\n%s\n]\n" % (", ".join(f'"{n}"' for n in RASGOS), piel, "\n".join("\t[" + ", ".join(f"{v:.2f}" for v in C[i]) + "]," for i in eleg))
+# Las de piel oscura salían parecidas: estas once se diseñaron a mano, con su propio tono. Las demás no cambian.
+# Contorno siempre fino; lo que cambia fuerte son ojos, nariz, labios y cejas.
+A_MANO = {  # número en la lámina: (tono sobre la piel 3, rasgos)
+    4: ((.60, .55, .55), dict(africana=1, ojos_rasgados=1.2, nariz_fina=1., labio_alto=.5, labio_bajo=.7, pomulos=1.2, mejillas=-.5, menton_fino=.8, menton_largo=.15, ceja_alta=.9)),
+    7: ((1.12, 1.06, .98), dict(africana=.7, europea=.2, ojos_grandes=1.4, ojos_abiertos=.8, nariz_fina=.5, nariz_corta=1.1, boca_ancha=-.7, labio_alto=.7, labio_bajo=.6, mejillas=.35, menton_fino=.7, menton_largo=-.6, ceja_alta=.8)),
+    11: ((1.28, 1.24, 1.14), dict(africana=.65, europea=.2, ojos_separados=.5, ojos_grandes=.4, boca_ancha=1.2, labio_bajo=.8, pomulos=.6, menton_fino=.5, ceja_alta=.6)),
+    14: ((1.02, .98, .92), dict(africana=.5, europea=.5, ojos_grandes=.9, ojos_abiertos=.4, nariz_fina=1.3, nariz_griega=.8, boca_ancha=-.2, mejillas=-.4, menton_fino=1., mandibula=-.4, ceja_alta=.7)),
+    18: ((.74, .69, .66), dict(africana=.8, asiatica=.2, ojos_rasgados=2., ojos_grandes=.6, nariz_corta=.4, nariz_fina=.5, labio_alto=.6, labio_bajo=.3, pomulos=1.4, mejillas=-.3, menton_fino=.9, ceja_alta=.8, ceja_arqueada=1.)),
+    22: ((1.18, 1.12, .96), dict(africana=.7, ojos_abiertos=.9, ojos_grandes=.5, ojos_separados=.7, nariz_corta=.8, mejillas=.6, menton_fino=.3, menton_largo=-.5, labio_bajo=.4, ceja_alta=.9, ceja_arqueada=-.3)),
+    30: ((1.34, 1.32, 1.22), dict(africana=.45, asiatica=.55, ojos_rasgados=1.5, ojos_abiertos=-.2, nariz_fina=.3, nariz_corta=.5, labio_alto=-.2, menton_fino=.7, mandibula=-.4, ceja_alta=.6)),
+    33: ((.54, .51, .53), dict(africana=1., ojos_separados=1.2, ojos_grandes=.3, labio_alto=1., labio_bajo=1., nariz_fina=-.3, nariz_corta=.5, pomulos=1., mejillas=-.5, menton_fino=.6, ceja_alta=1.)),
+    46: ((.96, .88, .86), dict(africana=.65, europea=.35, ojos_separados=-.7, nariz_fina=1., boca_ancha=.5, labio_bajo=.3, menton_fino=.6, menton_largo=.1, ceja_alta=.6, ceja_arqueada=-.4)),
+    48: ((.84, .77, .70), dict(africana=.85, ojos_rasgados=-1., ojos_grandes=1.1, ojos_abiertos=.3, nariz_corta=-.4, nariz_fina=.6, labio_alto=-.4, labio_bajo=1., mejillas=.1, menton_fino=.8, menton_largo=-.3, ceja_alta=1.)),
+    49: ((1.18, 1.04, .92), dict(africana=.6, asiatica=.2, ojos_rasgados=.7, boca_ancha=1., labio_alto=-.3, labio_bajo=.4, pomulos=1.4, mejillas=.3, nariz_corta=1., nariz_fina=.7, menton_fino=.6, menton_largo=-.4, ceja_alta=.8, ceja_arqueada=.5)),
+}
+tono = {}; W = C[eleg].copy()
+for n, (t, r) in A_MANO.items(): W[n - 1] = [r.get(k, 0) for k in RASGOS]; tono[n - 1] = t; assert piel[n - 1] == 3
+C[eleg] = W; osc = [i for i in range(N) if piel[i] == 3]; Q = W[osc] * P; D = np.linalg.norm(Q[:, None] - Q[None], axis=2) + np.eye(len(Q)) * 99
+print("A MANO", len(A_MANO), "distancia mínima entre oscuras", round(D.min(), 1))
+f = "extends RefCounted\n## 50 rostros inventados: cada receta mezcla rasgos sobre la cara base. Lo escribe tools/caras.py; no editar a mano.\n\nconst RASGOS: Array[String] = [%s]\n## Tono de piel sugerido para cada una (al azar lo usa casi siempre).\nconst PIEL: Array[int] = %s\n## Tono propio de algunas, solo con la piel más oscura.\nconst TONO := {%s}\nconst RECETAS: Array[Array] = [\n%s\n]\n" % (", ".join(f'"{n}"' for n in RASGOS), piel, ", ".join(f"{i}: Color({r}, {g}, {b})" for i, (r, g, b) in sorted(tono.items())), "\n".join("\t[" + ", ".join(f"{v:.2f}" for v in C[i]) + "]," for i in eleg))
 (R / "src/nucleo/caras.gd").write_text(f)

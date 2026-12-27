@@ -84,6 +84,10 @@ func arreglar(como: Dictionary) -> void:
 	var g: String = Aspecto.GENEROS[aspecto.genero]
 	_piel.set_shader_parameter("piel", load(DIR + "piel_%s_%d.jpg" % [g, aspecto.piel]))
 	_piel.set_shader_parameter("claridad", [0.92, 0.98, 0.98, 1.35][aspecto.piel])
+	var propio: bool = aspecto.piel == 3 and Caras.TONO.has(aspecto.cara)
+	var tono: Color = Caras.TONO[aspecto.cara] if propio else Color.WHITE
+	_piel.set_shader_parameter("tono", Vector3(tono.r, tono.g, tono.b))
+	_piel.set_shader_parameter("terso", 0.75 if propio else 0.0)
 	_piel.set_shader_parameter("maquillaje", load(DIR + "maquillaje_%s.png" % g))
 	_piel.set_shader_parameter("detalle", load(DIR + "detalle_%s.png" % g))
 	_piel.set_shader_parameter("labios", Aspecto.color("labios", aspecto.labios))
@@ -94,7 +98,7 @@ func arreglar(como: Dictionary) -> void:
 	_piel.set_shader_parameter("delineado", 0.9 * aspecto.delineado)
 	var tinte: Color = Aspecto.color("color_pelo", aspecto.color_pelo)
 	_piel.set_shader_parameter("cabello", Color(tinte.darkened(0.25), 0.75))
-	for k: String in ["piel", "claridad", "maquillaje", "detalle", "unas"]:
+	for k: String in ["piel", "claridad", "tono", "terso", "maquillaje", "detalle", "unas"]:
 		_piel_pierna.set_shader_parameter(k, _piel.get_shader_parameter(k))
 	_pelo.set_shader_parameter("color", tinte)
 	_pelo.set_shader_parameter("color2", Aspecto.color("color_mechas", aspecto.color_mechas))
