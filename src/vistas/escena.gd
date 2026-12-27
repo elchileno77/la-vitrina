@@ -6,6 +6,7 @@ var camara := Camera3D.new()
 var persona: Persona
 var _extras: Array[Persona] = []
 var _mira := Vector3(0, 0.4, 0)
+var _lente := 35.0  ## Apertura de la cámara, en grados.
 var _lugar := Vector3(0, 1.0, 7.9)
 var _papel := CPUParticles3D.new()
 var _foco := SpotLight3D.new()
@@ -23,7 +24,7 @@ func _init() -> void:
 	amb.background_mode = Environment.BG_COLOR
 	amb.background_color = Color("#25152f")
 	amb.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	amb.ambient_light_color = Color("#c9b4e6")
+	amb.ambient_light_color = Color("#d3c8da")
 	amb.ambient_light_energy = 0.55
 	amb.tonemap_mode = Environment.TONE_MAPPER_AGX
 	var mundo := WorldEnvironment.new()
@@ -32,7 +33,7 @@ func _init() -> void:
 	var sol := _sol
 	sol.rotation = Vector3(-0.80, 0.50, 0)
 	sol.light_color = Color("#fff0dc")
-	sol.light_energy = 0.44
+	sol.light_energy = 0.37
 	sol.shadow_enabled = true
 	sol.shadow_normal_bias = 3.0
 	sol.shadow_bias = 0.14
@@ -41,7 +42,7 @@ func _init() -> void:
 	add_child(sol)
 	_foco.spot_range = 9.0
 	_foco.spot_angle = 24.0
-	_foco.light_energy = 0.26
+	_foco.light_energy = 0.20
 	_foco.light_color = Color("#ffd9e6")
 	_foco.rotation.x = -1.15
 	add_child(_foco)
@@ -123,10 +124,10 @@ func taller() -> void:
 
 
 func _iluminar(espejo: bool) -> void:
-	_suave.position = Vector3(0.25, 1.85, 2.3)
-	_suave.light_energy = 0.70 if espejo else 0.0
-	_sol.light_energy = 0.22 if espejo else 0.44
-	_foco.light_energy = 0.12 if espejo else 0.26
+	_suave.position = Vector3(0.95, 2.15, 1.9)  # De lado y desde arriba, como en un estudio: le da volumen a la cara.
+	_suave.light_energy = 0.76 if espejo else 0.0
+	_sol.light_energy = 0.22 if espejo else 0.37
+	_foco.light_energy = 0.12 if espejo else 0.20
 
 
 ## Camarín: zona 0 cara, 1 zapatos, 3 cuerpo entero, 2 manos. El rostro siempre queda en el cuadro.
@@ -136,7 +137,8 @@ func camarin(zona: int) -> void:
 	_iluminar(true)
 	match zona:
 		0:
-			encuadrar(Vector3(0, y - 0.02, 1.45), Vector3(0, y - 0.155, 0))
+			# Como en un retrato de verdad: lejos y con zoom. De cerca el lente agranda la nariz.
+			encuadrar(Vector3(0, y - 0.02, 2.65), Vector3(0, y - 0.155, 0), false, 19.6)
 		3:
 			encuadrar(Vector3(0, 1.0, 7.9), Vector3(0, 0.20, 0))
 		1:
@@ -145,12 +147,14 @@ func camarin(zona: int) -> void:
 			encuadrar(Vector3(0.3, y - 0.78, 4.3), Vector3(0, y - 0.90, 0))
 
 
-func encuadrar(lugar: Vector3, mira: Vector3, ya := false) -> void:
+func encuadrar(lugar: Vector3, mira: Vector3, ya := false, lente := 35.0) -> void:
+	_lente = lente
 	_lugar = lugar
 	_mira = mira
 	if ya:
 		# Sin esto la cámara sigue mirando a la pantalla anterior y corta la cabeza.
 		_mira_actual = mira
+		camara.fov = lente
 		camara.position = lugar
 		camara.look_at_from_position(lugar, mira)
 
@@ -177,6 +181,7 @@ func _process(delta: float) -> void:
 	var k := 1.0 - exp(-3.2 * delta)
 	_mira_actual = _mira_actual.lerp(_mira, k)
 	camara.position = camara.position.lerp(_lugar, k)
+	camara.fov = lerpf(camara.fov, _lente, 1.0 - exp(-5.0 * delta))
 	if not camara.position.is_equal_approx(_mira_actual):
 		camara.look_at(_mira_actual)
 	if persona:

@@ -15,24 +15,27 @@ const LABIOS: Array[Color] = [Color("#00000000"), Color("#c4756bb0"), Color("#b8
 const SOMBRA: Array[Color] = [Color("#00000000"), Color("#8a5a44a0"), Color("#b9793fb0"), Color("#4c3a55c0"), Color("#2f5f78b0"), Color("#b65a7ea8"), Color("#2b2326c8"), Color("#e3b98fa8"), Color("#a83f3fa8"), Color("#6f8f5cb0")]
 const RUBOR: Array[Color] = [Color("#00000000"), Color("#ff9d8a90"), Color("#ff7f8fc0"), Color("#e8946ac0")]
 const UNAS: Array[Color] = [Color("#00000000"), Color("#f0c9bdff"), Color("#c01f38ff"), Color("#5b1230ff"), Color("#efe9e2ff"), Color("#1d1a22ff"), Color("#2f8f8aff"), Color("#d9a63cff"), Color("#e889a8ff"), Color("#a994d8ff"), Color("#7fb2e0ff"), Color("#b9b9c4ff")]
-const MUESTRA_PIEL: Array[Color] = [Color("#e3bba2"), Color("#c98a5f"), Color("#d8ab86"), Color("#6b432e")]
+const MUESTRA_PIEL: Array[Color] = [Color("#e3bba2"), Color("#c98a5f"), Color("#d8ab86"), Color("#6b432e"), Color("#b98463"), Color("#e6b795")]
 const MUESTRA_OJOS: Array[Color] = [Color("#5a2d16"), Color("#5c7a45"), Color("#4a7fb0"), Color("#8a939b"), Color("#a06a35"), Color("#3f8f8c"), Color("#28467c"), Color("#a9cbe0")]
 ## Formas que se cambian por separado, encima de cualquier rostro. La primera, vacía, deja la del rostro elegido.
 const FORMAS := {
 	forma_ojos = [["Del rostro", {}], ["Grandes", {ojos_grandes = 1.0, ojos_abiertos = 0.5, ojos_rasgados = 0.0}], ["Almendra", {ojos_grandes = 0.3, ojos_abiertos = 0.0, ojos_rasgados = 0.7}], ["Rasgados", {ojos_grandes = 0.0, ojos_abiertos = -0.2, ojos_rasgados = 1.3}], ["Redondos", {ojos_grandes = 0.5, ojos_abiertos = 1.0, ojos_rasgados = -0.3}], ["Felinos", {ojos_grandes = 0.6, ojos_abiertos = 0.2, ojos_rasgados = 1.5, ceja_arqueada = 0.4}], ["Juntos", {ojos_separados = -0.8}], ["Separados", {ojos_separados = 0.9}]],
 	forma_nariz = [["Del rostro", {}], ["Fina", {nariz_fina = 1.0, nariz_corta = 0.2, nariz_griega = 0.0}], ["Respingada", {nariz_fina = 0.5, nariz_corta = 1.1, nariz_griega = -0.4}], ["Recta", {nariz_fina = 0.4, nariz_corta = 0.0, nariz_griega = 0.7}], ["Chica", {nariz_fina = 0.7, nariz_corta = 0.7, nariz_griega = 0.0}], ["Larga", {nariz_fina = 0.4, nariz_corta = -0.6, nariz_griega = 0.2}], ["Ancha", {nariz_fina = -0.8, nariz_corta = 0.2, nariz_griega = 0.0}]],
-	forma_boca = [["Del rostro", {}], ["Llena", {labio_alto = 0.7, labio_bajo = 0.9}], ["Delicada", {labio_alto = -0.4, labio_bajo = -0.3, boca_ancha = -0.3}], ["Ancha", {boca_ancha = 1.0, labio_alto = 0.0, labio_bajo = 0.2}], ["Chica", {boca_ancha = -0.7, labio_alto = 0.2, labio_bajo = 0.3}], ["Corazón", {boca_ancha = -0.4, labio_alto = 0.8, labio_bajo = 0.5}], ["Labio bajo", {labio_alto = -0.3, labio_bajo = 1.0}]],
+	forma_boca = [["Del rostro", {}], ["Llena", {labio_alto = 0.7, labio_bajo = 0.9}], ["Delicada", {labio_alto = -0.4, labio_bajo = -0.3, boca_ancha = -0.3}], ["Ancha", {boca_ancha = 1.0, labio_alto = 0.0, labio_bajo = 0.2}], ["Chica", {boca_ancha = -0.7, labio_alto = 0.2, labio_bajo = 0.3}], ["Corazón", {boca_ancha = -0.4, labio_alto = 0.8, labio_bajo = 0.5}], ["Fina", {labio_alto = -0.7, labio_bajo = -0.9}]],
+	forma_pomulos = [["Del rostro", {}], ["Marcados", {pomulos = 1.1, mejillas = -0.5}], ["Suaves", {pomulos = -0.2, mejillas = 0.1}], ["Llenos", {pomulos = 0.4, mejillas = 0.8}], ["De pasarela", {pomulos = 1.6, mejillas = -0.9}]],
+	forma_menton = [["Del rostro", {}], ["Fino", {menton_fino = 1.1, mandibula = -0.4, menton_largo = 0.0}], ["Corazón", {menton_fino = 1.5, mandibula = -0.7, menton_largo = -0.2}], ["Corto", {menton_fino = 0.5, menton_largo = -0.8}], ["Alargado", {menton_fino = 0.8, menton_largo = 0.4}], ["Ovalado", {menton_fino = 0.3, mandibula = -0.2, menton_largo = -0.1}]],
+	forma_cejas = [["Del rostro", {}], ["Altas", {ceja_alta = 1.2, ceja_arqueada = 0.0}], ["Arqueadas", {ceja_alta = 0.9, ceja_arqueada = 1.0}], ["Rectas", {ceja_alta = 0.4, ceja_arqueada = -0.5}], ["Bajas", {ceja_alta = 0.0, ceja_arqueada = 0.0}]],
 }
 ## Cuántas opciones hay de cada rasgo. «pelo» se guarda con su id; lo que viene de la biblioteca también es texto.
 const OPCIONES := {
-	genero = 1, cara = 50, piel = 4, color_pelo = 16, mechas = 4, color_mechas = 16, cejas = 4, pestanas = 4, ojos = 8,
+	genero = 1, cara = 50, piel = 6, color_pelo = 16, mechas = 4, color_mechas = 16, cejas = 4, pestanas = 4, ojos = 8,
 	labios = 14, acabado = 3, volumen = 3, sombra = 10, rubor = 4, delineado = 2, unas = 12,
-	lentes = 4, aros = 4, collar = 5, tiara = 2, pulsera = 4, cartera = 2, forma_ojos = 8, forma_nariz = 7, forma_boca = 7, guantes = 2, zapatos = 3,
+	lentes = 4, aros = 4, collar = 5, tiara = 2, pulsera = 4, cartera = 2, forma_ojos = 8, forma_nariz = 7, forma_boca = 7, forma_pomulos = 5, forma_menton = 6, forma_cejas = 5, guantes = 2, zapatos = 3,
 }
 const INICIALES := [
-	{genero = 0, cara = 0, piel = 0, pelo = "ondas", color_pelo = 1, mechas = 1, color_mechas = 4, cejas = 0, pestanas = 1, ojos = 1, labios = 8, acabado = 2, volumen = 1, sombra = 1, rubor = 1, delineado = 1, unas = 2, lentes = 0, aros = 2, collar = 1, tiara = 0, pulsera = 1, cartera = 0, forma_ojos = 0, forma_nariz = 0, forma_boca = 0, guantes = 0, zapatos = 2},
-	{genero = 0, cara = 1, piel = 3, pelo = "mono", color_pelo = 0, mechas = 0, color_mechas = 2, cejas = 1, pestanas = 1, ojos = 0, labios = 3, acabado = 1, volumen = 0, sombra = 2, rubor = 3, delineado = 1, unas = 7, lentes = 0, aros = 2, collar = 2, tiara = 0, pulsera = 1, cartera = 0, forma_ojos = 0, forma_nariz = 0, forma_boca = 0, guantes = 0, zapatos = 2},
-	{genero = 0, cara = 2, piel = 2, pelo = "lob", color_pelo = 0, mechas = 0, color_mechas = 12, cejas = 1, pestanas = 2, ojos = 0, labios = 2, acabado = 1, volumen = 0, sombra = 7, rubor = 1, delineado = 1, unas = 1, lentes = 0, aros = 3, collar = 3, tiara = 0, pulsera = 0, cartera = 0, forma_ojos = 0, forma_nariz = 0, forma_boca = 0, guantes = 0, zapatos = 2},
+	{genero = 0, cara = 0, piel = 0, pelo = "ondas", color_pelo = 1, mechas = 1, color_mechas = 4, cejas = 0, pestanas = 1, ojos = 1, labios = 8, acabado = 2, volumen = 1, sombra = 1, rubor = 1, delineado = 1, unas = 2, lentes = 0, aros = 2, collar = 1, tiara = 0, pulsera = 1, cartera = 0, forma_ojos = 0, forma_nariz = 0, forma_boca = 0, forma_pomulos = 0, forma_menton = 0, forma_cejas = 0, guantes = 0, zapatos = 2},
+	{genero = 0, cara = 1, piel = 3, pelo = "mono", color_pelo = 0, mechas = 0, color_mechas = 2, cejas = 1, pestanas = 1, ojos = 0, labios = 3, acabado = 1, volumen = 0, sombra = 2, rubor = 3, delineado = 1, unas = 7, lentes = 0, aros = 2, collar = 2, tiara = 0, pulsera = 1, cartera = 0, forma_ojos = 0, forma_nariz = 0, forma_boca = 0, forma_pomulos = 0, forma_menton = 0, forma_cejas = 0, guantes = 0, zapatos = 2},
+	{genero = 0, cara = 2, piel = 2, pelo = "lob", color_pelo = 0, mechas = 0, color_mechas = 12, cejas = 1, pestanas = 2, ojos = 0, labios = 2, acabado = 1, volumen = 0, sombra = 7, rubor = 1, delineado = 1, unas = 1, lentes = 0, aros = 3, collar = 3, tiara = 0, pulsera = 0, cartera = 0, forma_ojos = 0, forma_nariz = 0, forma_boca = 0, forma_pomulos = 0, forma_menton = 0, forma_cejas = 0, guantes = 0, zapatos = 2},
 ]
 
 
@@ -86,7 +89,7 @@ static func al_azar(modelo: int) -> Dictionary:
 	# La piel suele ir con el rostro; tiara, lentes y cartera, solo a veces.
 	if randf() < 0.8:
 		a.piel = Caras.PIEL[a.cara]
-	for k: String in ["tiara", "lentes", "cartera", "forma_ojos", "forma_nariz", "forma_boca"]:
+	for k: String in ["tiara", "lentes", "cartera", "forma_ojos", "forma_nariz", "forma_boca", "forma_pomulos", "forma_menton", "forma_cejas"]:
 		if randf() < 0.6:
 			a[k] = 0
 	a.guantes = 0

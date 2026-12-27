@@ -24,30 +24,39 @@ def cortar(m, valor):
     return Mesh(np.array(co), faces, us, np.array(w)).keep([True] * len(faces))
 
 
-def corpino(escote, zbajo, aire=.006, tenso=10):
-    """Corpiño ceñido. La tela queda tensa: no marca el cuerpo como una malla."""
-    s = V.B.suit; c = face_mean(s, s.co); br = face_mean(s, s.w[:, ARM].sum(1)[:, None])[:, 0]; hx = V.at("LeftArm")[0] + .004
-    m = V.uv_tela(s.keep((br < .85) & (c[:, 2] > zbajo - .08) & (c[:, 2] < V.cue + .06))); m = subdivide(subdivide(m))
+def corpino(escote, zbajo, tirante=None, aire=.009, filas=70, lados=176):
+    """Corpiño con estructura, como un corsé con ballenas: anillos tensos alrededor del torso, que no copian la piel."""
+    z = np.linspace(zbajo, V.cue - .070, filas); g = np.linspace(0, 2 * np.pi, lados, endpoint=False); H = [contorno(a, g, .009) for a in z]; R = np.array([h[0] for h in H]); C = np.array([h[1] for h in H])
+    for _ in range(6): C[1:-1] = (C[:-2] + 2 * C[1:-1] + C[2:]) / 4
+    F = R + aire
+    for _ in range(26): F[1:-1] = (F[:-2] + 2 * F[1:-1] + F[2:]) / 4; F = (np.roll(F, 1, 1) + 2 * F + np.roll(F, -1, 1)) / 4; F = np.maximum(F, R + .004)
+    for _ in range(3): F[1:-1] = (F[:-2] + 2 * F[1:-1] + F[2:]) / 4; F = (np.roll(F, 1, 1) + 2 * F + np.roll(F, -1, 1)) / 4
+    A = np.stack([C[:, :1] + np.cos(g) * F, C[:, 1:] + np.sin(g) * F, np.repeat(z[:, None], lados, 1)], 2); f, uv = [], []
+    for i in range(filas - 1):
+        for j in range(lados): k = (j + 1) % lados; f.append((i * lados + j, i * lados + k, (i + 1) * lados + k, (i + 1) * lados + j)); u0, u1 = g[j] * .15, (g[j] + 2 * np.pi / lados) * .15; uv.append(np.array([[u0, z[i]] * 2, [u1, z[i]] * 2, [u1, z[i + 1]] * 2, [u0, z[i + 1]] * 2]))
+    m = Mesh(A.reshape(-1, 3), f, uv, V.SUP.weights(A.reshape(-1, 3))); x, y, h = m.co.T; m = cortar(m, escote(x, h, y < V.at("Spine2")[1])); e, k = m.edges(); b = np.unique(e[k == 1]); b = b[m.co[b, 2] > zbajo + .02]; vec = {i: [] for i in b}
+    for a, c in e[k == 1]:
+        if a in vec and c in vec: vec[a].append(c); vec[c].append(a)
+    b = np.array([i for i in b if vec[i]])
+    for _ in range(4): m.co[b] = np.array([m.co[i] * .5 + m.co[vec[i]].mean(0) * .5 for i in b])
+    if m.normals()[:, :2].ravel() @ (m.co[:, :2] - m.co[:, :2].mean(0)).ravel() < 0: m.faces = [q[::-1] for q in m.faces]; m.uv = [q[::-1] for q in m.uv]
+    p = V.acabado(rim(m, .010, .0025)); return merge([p, tirantes(tirante)]) if tirante else p
+
+
+def tirantes(forma, aire=.006):
+    """Los tirantes sí van apoyados en el hombro: salen del cuerpo alisado."""
+    s = V.B.suit; c = face_mean(s, s.co); br = face_mean(s, s.w[:, ARM].sum(1)[:, None])[:, 0]; m = subdivide(subdivide(V.uv_tela(s.keep((br < .85) & (c[:, 2] > V.cue - .20) & (c[:, 2] < V.cue + .06)))))
     global LISO
-    if LISO is None: b = V.cuerpo.copy(); relax(b, 14, .5); LISO = type(V.SUP)(b)      # cuerpo alisado: la tela gruesa no copia el detalle
-    q, n, _, _ = LISO.nearest(m.co); m.co = q + n * (aire + .003)
-    for _ in range(3): relax(m, tenso, .5); q, n, _, _ = LISO.nearest(m.co); d = ((m.co - q) * n).sum(1); m.co = m.co + n * np.clip(aire + .003 - d, 0, .05)[:, None]
-    x, y, z = m.co.T; delante = y < V.at("Spine2")[1]
-    m = cortar(m, np.minimum(np.minimum(escote(x, z, delante), z - zbajo), hx - np.abs(x)))
-    e, k = m.edges(); b = np.unique(e[k == 1]); vec = {i: [] for i in b}      # borde del escote parejo
-    for a, c2 in e[k == 1]: vec[a].append(c2); vec[c2].append(a)
-    for _ in range(6): m.co[b] = np.array([m.co[i] * .5 + m.co[vec[i]].mean(0) * .5 for i in b])
-    V.separar(m, .0012)
-    # Hebra pareja alrededor del cuerpo, para que los estampados no se quiebren en la espalda.
-    for i, f in enumerate(m.faces): p = m.co[list(f)]; a = np.arctan2(p[:, 0], -(p[:, 1] - V.at("Spine1")[1])); a = np.where(a - a[0] > np.pi, a - 2 * np.pi, np.where(a - a[0] < -np.pi, a + 2 * np.pi, a)); m.uv[i] = np.stack([a * .15, p[:, 2], a * .15, p[:, 2]], 1)
-    return V.acabado(rim(m, .010, .0025))
+    if LISO is None: b = V.cuerpo.copy(); relax(b, 14, .5); LISO = type(V.SUP)(b)
+    q, n, _, _ = LISO.nearest(m.co); m.co = q + n * (aire + .003); x, _, z = m.co.T; m = cortar(m, np.minimum(forma(x, z), z - V.cue + .122)); V.separar(m, .0012); return V.acabado(rim(m, .010, .0025))
 
 
-def recto(x, z, delante): return V.cue - .098 - z
-def corazon(x, z, delante): return V.cue - .092 - .022 * np.exp(-(x / .030) ** 2) * delante - z
-def un_hombro(x, z, delante): return V.cue - .100 + .26 * smoothstep(.015, .105, x) - z
-def en_v(x, z, delante): return np.maximum(V.cue - .108 - z, np.minimum(np.abs(x) - (z - V.cue + .108) * .62 - .004, .115 - np.abs(x)))
-def cuadrado(x, z, delante): return np.maximum(V.cue - .100 - z, .013 - np.abs(np.abs(x) - .092))
+def sisa(x): return .026 * smoothstep(.095, .150, np.abs(x))      # el borde baja al pasar bajo el brazo
+def recto(x, z, delante): return V.cue - .098 - sisa(x) - z
+def corazon(x, z, delante): return V.cue - .092 - .022 * np.exp(-(x / .030) ** 2) * delante - sisa(x) - z
+def al_hombro(x, z): return np.minimum(x - .020 - np.clip(z - V.cue + .100, 0, 1) * .30, .112 - x)
+def en_v(x, z): return np.minimum(np.abs(x) - (z - V.cue + .108) * .62 - .004, .112 - np.abs(x))
+def finos(x, z): return .012 - np.abs(np.abs(x) - .092)
 
 
 def contorno(z, ang, alto=.007):
@@ -96,10 +105,10 @@ def coleccion(ctx):
     global V; V = ctx; con, unir, SAL, quiero = V.con, V.unir, V.SAL, V.quiero; ci, rod, tob, piso = V.cint + .070, V.rod, V.tob, .016; frente_izq = -np.pi / 2 + .62
     tela = lambda *ms: unir([con(m, "tela") for m in ms])
     if quiero("sirena"): SAL["sirena"] = tela(corpino(corazon, ci - .012), falda(ci, piso, lambda t: -.004 + .15 * smoothstep(.60, 1, t) ** 1.4, aire=.009, pliegue=lambda t: .020 * smoothstep(.60, 1, t), n=11, cola=.30, filas=76)); V.log("sirena")
-    if quiero("alfombra"): SAL["alfombra"] = tela(corpino(un_hombro, ci - .012), falda(ci, piso, lambda t: .010 + .014 * smoothstep(.15, .4, t) + .075 * smoothstep(.25, 1, t), pliegue=lambda t: .012 * smoothstep(.10, .9, t), n=8, tajo=(frente_izq, .36, .95), cola=.20, filas=76), cinturon(ci, .030, .011)); V.log("alfombra")
-    if quiero("baile"): SAL["baile"] = tela(corpino(en_v, ci - .012), falda(ci, piso, lambda t: .012 + .34 * smoothstep(-.12, 1.05, t), pliegue=lambda t: .034 * smoothstep(0, .7, t), n=15, cola=.10, filas=70, lados=180, hebra=.34), cinturon(ci, .038, .012)); V.log("baile")
-    if quiero("coctel"): SAL["coctel"] = tela(corpino(cuadrado, ci - .012), falda(ci, rod + .02, lambda t: .001, aire=.009, tajo=(np.pi / 2, .70, .34), filas=44), falda(ci + .002, V.cad + .02, lambda t: .012 + .055 * t, aire=.012, pliegue=lambda t: .010 * t, n=10, filas=18)); V.log("cóctel")
-    if quiero("corse"): SAL["corse"] = tela(corpino(corazon, V.cint - .060, aire=.006)); V.log("corsé")
+    if quiero("alfombra"): SAL["alfombra"] = tela(corpino(recto, ci - .012, al_hombro), falda(ci, piso, lambda t: .010 + .014 * smoothstep(.15, .4, t) + .075 * smoothstep(.25, 1, t), pliegue=lambda t: .012 * smoothstep(.10, .9, t), n=8, tajo=(frente_izq, .36, .95), cola=.20, filas=76), cinturon(ci, .030, .011)); V.log("alfombra")
+    if quiero("baile"): SAL["baile"] = tela(corpino(recto, ci - .012, en_v), falda(ci, piso, lambda t: .012 + .34 * smoothstep(-.12, 1.05, t), pliegue=lambda t: .034 * smoothstep(0, .7, t), n=15, cola=.10, filas=70, lados=180, hebra=.34), cinturon(ci, .038, .012)); V.log("baile")
+    if quiero("coctel"): SAL["coctel"] = tela(corpino(recto, ci - .012, finos), falda(ci, rod + .02, lambda t: .001, aire=.009, tajo=(np.pi / 2, .70, .34), filas=44), falda(ci + .002, V.cad + .02, lambda t: .012 + .055 * t, aire=.012, pliegue=lambda t: .010 * t, n=10, filas=18)); V.log("cóctel")
+    if quiero("corse"): SAL["corse"] = tela(corpino(corazon, V.cint - .060)); V.log("corsé")
     if quiero("tubo"): SAL["tubo"] = tela(falda(V.cint + .040, rod - .06, lambda t: .001, aire=.008, tajo=(np.pi / 2, .66, .42), filas=52)); V.log("falda tubo")
     if quiero("tapado"):
         T = V.trozos(V.pieza("blazer")); T = [q for q in T if q.co[:, 2].min() > tob + .3]; T.sort(key=lambda q: -len(q.co)); s = subdivide(V.uv_tela(T[0])); V.separar(s, .012)

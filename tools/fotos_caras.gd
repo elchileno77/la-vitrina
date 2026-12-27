@@ -39,6 +39,7 @@ func _initialize() -> void:
 			p.vestir_todo([["corse", "terciopelo"], ["", ""], ["", ""]])
 			p.rotation.y = 0.12
 		p._t = 0.0
+		p._parpado = 9.0  # Con los ojos abiertos.
 		var y: float = p.alto_cara()
 		cam.look_at_from_position(Vector3(0, y - 0.01, 1.25), Vector3(0, y - 0.035, 0))
 		for k in 3:

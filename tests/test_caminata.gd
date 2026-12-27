@@ -19,6 +19,7 @@ func _initialize() -> void:
 	for g in 1:
 		for ropa: String in ["", "falda", "gala", "vestido", "sirena", "alfombra", "baile", "tacos"]:
 			_medir(g, ropa)
+	_gorros()
 	print("Caminata: OK" if fallas == 0 else "Caminata: %d fallas" % fallas)
 	quit(1 if fallas else 0)
 
@@ -82,4 +83,30 @@ func _medir(g: int, ropa: String) -> void:
 	if not falda:
 		ok(rodilla[0] < 14.0 and rodilla[1] > 45.0 and rodilla[1] < 75.0, "%s: rodilla fuera de lo normal" % quien)
 		ok(muslo[1] > 18.0 and muslo[1] < 38.0 and muslo[0] < -5.0 and muslo[0] > -25.0, "%s: cadera fuera de lo normal" % quien)
+	p.free()
+
+
+## Con gorro solo se esconde el pelo de arriba: por la oreja y la nuca tiene que seguir saliendo.
+func _gorros() -> void:
+	var p := Persona.new(Aspecto.iniciales()[0])
+	root.add_child(p)
+	for gorro: String in ["sombrero", "boina"]:
+		p.vestir(2, gorro)
+		for pelo: String in Aspecto.pelos[0]:
+			var a: Dictionary = p.aspecto.duplicate()
+			a.pelo = pelo
+			p.arreglar(a)
+			p._mostrar()
+			var corte: float = p._pelo.get_shader_parameter("corte")
+			var caida: float = p._pelo.get_shader_parameter("caida")
+			var s: Array = p._mallas["pelo_" + pelo].mesh.surface_get_arrays(0)
+			var alto := -9.0
+			for uv: Vector2 in s[Mesh.ARRAY_TEX_UV2]:
+				var atras := 1.0 - uv.y
+				ok(absf(atras) < 0.45, "%s: el fondo del pelo está en metros" % pelo)
+				if absf(atras) >= 0.45:
+					break
+				if uv.x <= corte + caida * atras:
+					alto = maxf(alto, uv.x)
+			ok(alto > -0.13, "%s con %s: el pelo empieza %.2f m bajo la coronilla" % [pelo, gorro, -alto])
 	p.free()

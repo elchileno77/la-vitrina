@@ -9,6 +9,9 @@ const Reglas = preload("res://src/nucleo/reglas.gd")
 const MODELOS := ["res://assets/modelos/mujer.glb"]
 const DIR := "res://assets/personas/"
 enum Pose { QUIETO, CAMINAR, POSAR, CELEBRAR, PENA, JARRA, PERFIL, HOMBRO }
+## Lo que se suma a todos los rostros: nariz chica y respingada, mejillas menos llenas, mandíbula fina y labio inferior delgado.
+const AFINA := {mejillas = -0.55, mandibula = -0.35, menton_fino = 0.25, labio_bajo = -0.45, nariz_corta = 0.40, nariz_fina = 0.35, nariz_griega = -0.45}
+const SIN_MANGAS := ["corse", "sirena", "alfombra", "baile", "coctel"]
 const TAPA_BRAZOS := ["blusa", "chaqueta", "abrigo", "blazer", "tapado"]
 const TAPA_PIERNAS := ["pantalon", "campana"]
 ## Faldas y vestidos: largo del paso y si un tajo deja ver la pierna.
@@ -59,17 +62,31 @@ var _salto := 0.0
 var _tela_puesta: Array = ["", "", ""]
 var _piel := ShaderMaterial.new()
 var _pelo := ShaderMaterial.new()
+var _sueltos := ShaderMaterial.new()  ## Pelos sueltos sobre el peinado.
 # Cada persona tiene sus materiales. Antes se usaban valores por instancia, y en algunos equipos podía faltar piel.
 var _piel_pierna := ShaderMaterial.new()
 var _lente: ShaderMaterial
+var _ojos := ShaderMaterial.new()
+var _pestana := ShaderMaterial.new()
+var _azar := RandomNumberGenerator.new()
+var _parpado := 2.0   ## Segundos hasta el próximo parpadeo; negativo mientras dura.
+var _fijo := 0.0      ## Segundos hasta mover la mirada.
+var _mira := Vector2.ZERO
+var _mira_va := Vector2.ZERO
 var _forro := ShaderMaterial.new()
 var _telas := {}
 
 
 func _init(como: Dictionary, desfase := 0.0) -> void:
 	_t = desfase
+	_ojos.shader = preload("res://src/sombras/ojos.gdshader")
+	_pestana.shader = preload("res://src/sombras/pestana.gdshader")
+	_azar.seed = int(desfase * 1000.0) + 7
 	_piel.shader = preload("res://src/sombras/piel.gdshader")
 	_pelo.shader = preload("res://src/sombras/pelo.gdshader")
+	_sueltos.shader = _pelo.shader
+	_sueltos.set_shader_parameter("suelto", true)
+	_pelo.next_pass = _sueltos
 	_piel_pierna.shader = _piel.shader
 	_forro.shader = preload("res://src/sombras/malla.gdshader")
 	arreglar(como)
@@ -83,8 +100,9 @@ func arreglar(como: Dictionary) -> void:
 		_cargar()
 	var g: String = Aspecto.GENEROS[aspecto.genero]
 	_piel.set_shader_parameter("piel", load(DIR + "piel_%s_%d.jpg" % [g, aspecto.piel]))
-	_piel.set_shader_parameter("claridad", [0.92, 0.98, 0.98, 1.35][aspecto.piel])
+	_piel.set_shader_parameter("poros", preload("res://assets/personas/poros.png"))
 	var propio: bool = aspecto.piel == 3 and Caras.TONO.has(aspecto.cara)
+	_piel.set_shader_parameter("claridad", [0.92, 0.98, 0.98, 1.55 if propio else 1.35, 0.90, 0.96][aspecto.piel])
 	var tono: Color = Caras.TONO[aspecto.cara] if propio else Color.WHITE
 	_piel.set_shader_parameter("tono", Vector3(tono.r, tono.g, tono.b))
 	_piel.set_shader_parameter("terso", 0.75 if propio else 0.0)
@@ -98,24 +116,26 @@ func arreglar(como: Dictionary) -> void:
 	_piel.set_shader_parameter("delineado", 0.9 * aspecto.delineado)
 	var tinte: Color = Aspecto.color("color_pelo", aspecto.color_pelo)
 	_piel.set_shader_parameter("cabello", Color(tinte.darkened(0.25), 0.75))
-	for k: String in ["piel", "claridad", "tono", "terso", "maquillaje", "detalle", "unas"]:
+	for k: String in ["piel", "poros", "claridad", "tono", "terso", "maquillaje", "detalle", "unas"]:
 		_piel_pierna.set_shader_parameter(k, _piel.get_shader_parameter(k))
-	_pelo.set_shader_parameter("color", tinte)
-	_pelo.set_shader_parameter("color2", Aspecto.color("color_mechas", aspecto.color_mechas))
-	_pelo.set_shader_parameter("mechas", aspecto.mechas)
+	_peinar("color", tinte)
+	_peinar("color2", Aspecto.color("color_mechas", aspecto.color_mechas))
+	_peinar("mechas", aspecto.mechas)
 	_poner_paquete("pelo_", aspecto.pelo)
 	_poner_paquete("extra_", aspecto.lentes if aspecto.lentes is String else "")
 	if _mallas.has("pelo_" + aspecto.pelo):
-		_pelo.set_shader_parameter("largo", _mallas.cabeza.mesh.get_aabb().end.y - _mallas["pelo_" + aspecto.pelo].mesh.get_aabb().position.y)
-		_pelo.set_shader_parameter("hebras", Biblioteca.textura(aspecto.pelo))
+		_peinar("largo", _mallas.cabeza.mesh.get_aabb().end.y - _mallas["pelo_" + aspecto.pelo].mesh.get_aabb().position.y)
+		_peinar("hebras", Biblioteca.textura(aspecto.pelo))
 	for n: String in _mallas:
 		var m: MeshInstance3D = _mallas[n]
 		if n.begins_with("ceja"):
 			m.set_surface_override_material(0, _vello(DIR + "%s_%s.png" % [n, g], tinte.darkened(0.45)))
+		if n == "pestana%d" % aspecto.pestanas:
+			_pestana.set_shader_parameter("vello", load(DIR + n + ".png"))
 		if n in ["cabeza", "ojos", "pestana%d" % aspecto.pestanas, "ceja%d" % aspecto.cejas]:
 			m.mesh = _rostro(n, aspecto)
-	(_mallas.ojos as MeshInstance3D).set_surface_override_material(0, _liso(DIR + "ojos_%d.png" % aspecto.ojos, 0.10))
-	((_mallas.ojos as MeshInstance3D).get_surface_override_material(0) as StandardMaterial3D).albedo_color = Color(0.74, 0.74, 0.76)
+	_ojos.set_shader_parameter("ojos", load(DIR + "ojos_%d.png" % aspecto.ojos))
+	(_mallas.ojos as MeshInstance3D).set_surface_override_material(0, _ojos)
 	_mostrar()
 
 
@@ -123,7 +143,9 @@ func arreglar(como: Dictionary) -> void:
 static func _rostro(n: String, a_: Dictionary) -> ArrayMesh:
 	var cara: int = a_.cara
 	var volumen: int = a_.volumen
-	var clave := "%s/%d/%d/%d%d%d" % [n, cara, volumen if n == "cabeza" else 0, a_.forma_ojos, a_.forma_nariz, a_.forma_boca]
+	var clave := "%s/%d/%d" % [n, cara, volumen if n == "cabeza" else 0]
+	for rasgo: String in Aspecto.FORMAS:
+		clave += "/%d" % a_[rasgo]
 	if _rostros.has(clave):
 		return _rostros[clave]
 	if _rostros.size() > 80:
@@ -139,7 +161,11 @@ static func _rostro(n: String, a_: Dictionary) -> ArrayMesh:
 		var forma: Dictionary = Aspecto.FORMAS[rasgo][a_[rasgo]][1]
 		for k: String in forma:
 			pesos["cara%d" % (Caras.RASGOS.find(k) + 1)] = forma[k]
+	for k: String in AFINA:
+		var c := "cara%d" % (Caras.RASGOS.find(k) + 1)
+		pesos[c] = clampf(pesos[c] + AFINA[k], -1.6, 1.8)
 	pesos["labios"] = 0.15 * volumen
+	pesos["sonrisa"] = 0.14
 	for f: Array in _claves[n].formas:
 		var w: float = pesos.get(f[0], 0.0)
 		if absf(w) < 0.01:
@@ -153,8 +179,19 @@ static func _rostro(n: String, a_: Dictionary) -> ArrayMesh:
 		nor[i] = nor[i].normalized()
 	a[Mesh.ARRAY_VERTEX] = v
 	a[Mesh.ARRAY_NORMAL] = nor
+	var formato := 0
+	for f: Array in _claves[n].formas:
+		if f[0] == "parpado":
+			var baja := PackedFloat32Array()
+			baja.resize(v.size() * 4)
+			for i: int in f[3]:
+				baja[i * 4] = f[1][i].x
+				baja[i * 4 + 1] = f[1][i].y
+				baja[i * 4 + 2] = f[1][i].z
+			a[Mesh.ARRAY_CUSTOM0] = baja
+			formato = Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT
 	var m := ArrayMesh.new()
-	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, formato)
 	m.surface_set_material(0, base.surface_get_material(0))
 	_rostros[clave] = m
 	return m
@@ -280,7 +317,7 @@ func _vestir_malla(n: String, m: MeshInstance3D) -> void:
 			"pelo":
 				mat = _pelo
 			"pestana":
-				mat = _vello(DIR + n + ".png", Color("#0b0808"))
+				mat = _pestana
 			"malla":
 				mat = _forro
 			"camisa_int":
@@ -438,11 +475,13 @@ func _mostrar() -> void:
 			_mallas.malla_pierna.visible = false
 	_piel_pierna.set_shader_parameter("tope", tope)
 	_forro.set_shader_parameter("desde", -9.0 if tope > 8.0 else 1.02)
+	_forro.set_shader_parameter("sisa", 0.128 if puesto[0] in SIN_MANGAS else 9.0)
+	_forro.set_shader_parameter("axila", Aspecto.MUESTRA_PIEL[aspecto.piel].darkened(0.12))
 	# El forro que asoma por el escote toma el color de la tela.
 	_forro.set_shader_parameter("tono", Reglas.TELAS[_tela_puesta[0]].color.darkened(0.35) if puesto[0] != "" else Color("#26232b"))
 	_taco = maxf(0.0, -(_mallas["zapato%d" % aspecto.zapatos] as MeshInstance3D).mesh.get_aabb().position.y - 0.002)
-	_pelo.set_shader_parameter("corte", {"sombrero": -0.075, "boina": -0.060}.get(puesto[2], 9.0))
-	_pelo.set_shader_parameter("caida", {"sombrero": -0.12, "boina": -0.25}.get(puesto[2], 0.0))
+	_peinar("corte", {"sombrero": -0.075, "boina": -0.060}.get(puesto[2], 9.0))
+	_peinar("caida", {"sombrero": -0.12, "boina": -0.25}.get(puesto[2], 0.0))
 
 
 func _faldon() -> Dictionary:
@@ -461,8 +500,34 @@ func _process(delta: float) -> void:
 	_t += delta
 	_salto = move_toward(_salto, 0.0, delta * 2.6)
 	_animar(delta)
+	_ojear(delta)
 	var r := sin(_salto * PI) * 0.018
 	_esq.scale = Vector3(1.0 + r, 1.0 - r, 1.0 + r)
+
+
+## Cuánto baja el párpado en reposo: tapa el borde de arriba del iris; sin esto la mirada queda de susto.
+const PARPADO_QUIETO := 0.13
+
+
+## Parpadea cada tanto y mueve la mirada a saltitos, como cualquiera.
+func _ojear(delta: float) -> void:
+	_parpado -= delta
+	var cierra := 0.0
+	if _parpado < 0.0:
+		var u := -_parpado / 0.19
+		cierra = smoothstep(0.0, 0.38, u) * (1.0 - smoothstep(0.50, 1.0, u))
+		if u >= 1.0:
+			_parpado = _azar.randf_range(1.6, 5.0) if _azar.randf() > 0.15 else 0.12
+	_fijo -= delta
+	if _fijo < 0.0:
+		_fijo = _azar.randf_range(0.7, 2.6)
+		_mira_va = Vector2.ZERO if _azar.randf() < 0.5 else Vector2(_azar.randf_range(-0.016, 0.016), _azar.randf_range(-0.006, 0.006))
+	_mira = _mira.lerp(_mira_va, 1.0 - exp(-30.0 * delta))
+	var g: Quaternion = _esq.get_bone_global_pose(_hueso.Head).basis.get_rotation_quaternion() * _reposo("Head").basis.get_rotation_quaternion().inverse()
+	for m: ShaderMaterial in [_piel, _pestana]:
+		m.set_shader_parameter("parpadeo", lerpf(PARPADO_QUIETO, 1.0, cierra))
+		m.set_shader_parameter("giro", Vector4(g.x, g.y, g.z, g.w))
+	_ojos.set_shader_parameter("mirada", _mira)
 
 
 func _animar(delta: float) -> void:
@@ -711,3 +776,9 @@ func _volar(pies: Dictionary) -> void:
 ## Alto de los ojos, para encuadrar la cara.
 func alto_cara() -> float:
 	return _reposo("Head").origin.y + 0.075 + _taco
+
+
+## Los dos materiales del pelo comparten todos los valores.
+func _peinar(que: String, valor: Variant) -> void:
+	_pelo.set_shader_parameter(que, valor)
+	_sueltos.set_shader_parameter(que, valor)

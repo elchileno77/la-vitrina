@@ -289,7 +289,7 @@ def persona():
             m = pieza(n); m.claves = [q + [0, 0, LIFT] for q in P[n]["co"][:1 if n[0] == "l" else None]]
             if n == "ojos":      # sin la córnea transparente: el brillo lo da el material
                 k = np.array([not (u[:, 0].mean() > .84 and u[:, 1].mean() < .16) for u in m.uv]); q = m.keep(k); q.claves = [c[q.origin] for c in m.claves]; m = q
-            m.w = peso("Head")(m.co); m.mat = "ojos" if n == "ojos" else ("lente" if n.startswith("lentes") else "pestana" if n[0] == "p" else "ceja"); k = m.claves; m = unir([m]); m.claves = k; SAL[n] = m
+            m.w = peso("Head")(m.co); m.mat = "ojos" if n == "ojos" else ("lente" if n.startswith("lentes") else "pestana" if n[0] == "p" else "ceja"); k = m.claves; m = unir([m]); m.claves = k; m.gestos = P[n].get("gestos", {}); SAL[n] = m
         elif n.startswith("pelo"):
             m = peinar(n[5:], pieza(n))
             if len(m.faces) < 2700: m = subdivide(m)
@@ -298,7 +298,7 @@ def persona():
     # Expresión amable: comisuras apenas arriba y cejas sin fruncir.
     lab = B.groups["lips"][:NB][SAL["cabeza"].origin] > .5; nuevas = []
     k = SAL["cabeza"].claves[0]; c = k[lab][np.argmax(k[lab][:, 0])]; d = np.min([np.linalg.norm(k - c * [q, 1, 1], axis=1) for q in (1, -1)], axis=0); e = np.exp(-(d / .013) ** 2); gesto = np.stack([np.sign(k[:, 0]) * e * .0010, 0 * e, e * .0026], 1); nuevas = [k + gesto for k in SAL["cabeza"].claves]
-    SAL["cabeza"].claves = nuevas; SAL["cabeza"].co = nuevas[0]; SAL["cabeza"].labios = nuevas[0] + D["labios"][:NB][SAL["cabeza"].origin]
+    SAL["cabeza"].claves = nuevas; SAL["cabeza"].co = nuevas[0]; SAL["cabeza"].labios = nuevas[0] + D["labios"][:NB][SAL["cabeza"].origin]; SAL["cabeza"].gestos = {k: v[:NB][SAL["cabeza"].origin] for k, v in D["gestos"].items()}
     for i in range(4):
         m = SAL[f"ceja{i}"]; alza = .0030 * (1 - smoothstep(.012, .042, np.abs(m.claves[0][:, 0]))); m.claves = [k + alza[:, None] * [0, 0, 1] for k in m.claves]; m.co = m.claves[0]
     log("persona")
@@ -349,6 +349,7 @@ def exportar(SAL, f):
             o.shape_key_add(name="Basis")
             for k in range(1, len(m.claves)): s = o.shape_key_add(name=f"cara{k}"); s.data.foreach_set("co", m.claves[k].astype(np.float32).ravel()); s.value = 0
             if hasattr(m, "labios"): s = o.shape_key_add(name="labios"); s.data.foreach_set("co", m.labios.astype(np.float32).ravel()); s.value = 0
+            for k, v in getattr(m, "gestos", {}).items(): s = o.shape_key_add(name=k); s.data.foreach_set("co", (m.claves[0] + v).astype(np.float32).ravel()); s.value = 0
         o.parent = ob; o.modifiers.new("a", "ARMATURE").object = ob; tr = sum(len(f) - 2 for f in m.faces); tot += tr; print("  ", n, tr, nom)
     bpy.ops.export_scene.gltf(filepath=str(f), export_format="GLB", export_animations=False, export_yup=True, export_vertex_color="ACTIVE", export_all_vertex_colors=False, export_morph_normal=True, export_materials="EXPORT", export_image_format="NONE")
     log("exportado", f.name, round(f.stat().st_size / 1e6, 1), "MB", tot, "triángulos")

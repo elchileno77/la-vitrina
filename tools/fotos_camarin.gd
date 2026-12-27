@@ -20,16 +20,16 @@ func _sacar() -> void:
 	j.ir_camarin()
 	await _foto("m1")
 	j.ver_modelo(1)
-	j.ver_pestana(4)
+	j.ver_pestana(5)
 	await _foto("m2")
 	j.ver_modelo(2)
-	j.ver_pestana(2)
+	j.ver_pestana(3)
 	await _foto("m3")
-	j.ver_pestana(5)
+	j.ver_pestana(6)
 	j.elegir_rasgo("unas", 2)
 	j.elegir_rasgo("aros", 1)
 	await _foto("manos")
-	j.ver_pestana(7)
+	j.ver_pestana(8)
 	await _foto("cuerpo")
 	j.ver_modelo(0)
 	j.alternar_entero()
@@ -46,7 +46,7 @@ func _sacar() -> void:
 	await _foto("biblioteca")
 	# Peinados con distintos colores y mechas.
 	j.ver_modelo(0)
-	j.ver_pestana(3)
+	j.ver_pestana(4)
 	var n := 0
 	for p: String in ["ondas", "largo", "lob", "bob", "asimetrico", "chasquilla", "capas", "pixie", "mono", "cola", "trenza", "afro"]:
 		for r: Array in [["pelo", p], ["cara", n % 4], ["color_pelo", [1, 0, 12, 2, 9, 0, 3, 10, 11, 5, 4, 1][n]], ["mechas", [1, 0, 3, 2, 0, 0, 1, 0, 0, 2, 1, 0][n]], ["color_mechas", [4, 0, 9, 4, 0, 0, 9, 0, 0, 4, 12, 0][n]], ["labios", n + 1], ["volumen", n % 3], ["acabado", n % 3]]:
@@ -54,7 +54,7 @@ func _sacar() -> void:
 		await _foto("pelo%d" % n)
 		n += 1
 	j.elegir_rasgo("unas", 2)
-	j.ver_pestana(5)
+	j.ver_pestana(6)
 	await _foto("manos")
 	j.avisar_version("9.0.0", "")
 	j.ir_portada()

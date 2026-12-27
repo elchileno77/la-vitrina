@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode cull_disabled, diffuse_lambert_wrap;
+render_mode cull_disabled;
 uniform sampler2D hebras : filter_linear_mipmap_anisotropic;
 uniform vec4 color : source_color = vec4(0.2, 0.1, 0.05, 1.0);
 uniform vec4 color2 : source_color = vec4(0.6, 0.4, 0.2, 1.0);
@@ -7,29 +7,88 @@ uniform int mechas = 0;        // 0 sin mechas, 1 balayage, 2 rayitos, 3 mechón
 uniform float largo = 0.4;     // Desde la coronilla hasta la punta, en metros.
 uniform float corte = 9.0;     // Alto desde el que se esconde, medido desde la coronilla.
 uniform float caida = 0.0;     // Inclinación del corte hacia la nuca.
+uniform bool suelto = false;   // Segunda capa: pelos sueltos apenas separados del peinado.
+
+varying vec3 hilo;    // Hacia dónde corre la hebra, en la vista.
+varying float corre;  // Cada mechón brilla un poco más arriba o más abajo.
+varying vec3 matiz;
+
+float azar(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+float ondula(vec2 p) {
+	vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(azar(i), azar(i + vec2(1, 0)), f.x), mix(azar(i + vec2(0, 1)), azar(i + vec2(1, 1)), f.x), f.y);
+}
+
+void vertex() {
+	if (suelto) VERTEX += NORMAL * (0.0010 + 0.0030 * ondula(UV * 23.0));
+}
 
 void fragment() {
 	vec4 h = texture(hebras, UV);
-	if (UV2.x > corte + caida * UV2.y) discard;
+	float atras = 1.0 - UV2.y;  // glTF da vuelta la V: así vuelve a ser metros hacia la nuca.
+	if (UV2.x > corte + caida * atras - (suelto ? 0.012 : 0.0)) discard;
+	// Los paquetes viejos traen solo gris: hebra vertical y sin detalle.
+	bool gris = abs(h.r - h.g) + abs(h.r - h.b) < 0.008;
+	float detalle = gris ? 0.5 : h.g;
+	float ang = gris ? 0.0 : (h.b - 0.5) * PI;
+	vec2 cruza = vec2(cos(ang), sin(ang));   // En el molde: a través de la hebra.
+	vec2 sigue = vec2(-cruza.y, cruza.x);    // Y a lo largo.
 	vec3 n = normalize(FRONT_FACING ? NORMAL : -NORMAL);
+	vec3 px = dFdx(VERTEX); vec3 py = dFdy(VERTEX); vec2 ux = dFdx(UV); vec2 uy = dFdy(UV);
+	vec3 a1 = cross(py, n); vec3 b1 = cross(n, px);
+	vec3 t = a1 * ux.x + b1 * uy.x;
+	vec3 bt = a1 * ux.y + b1 * uy.y;
+	float inv = inversesqrt(max(max(dot(t, t), dot(bt, bt)), 1e-16));
+	vec3 lado = (t * cruza.x + bt * cruza.y) * inv;
+	hilo = t * sigue.x + bt * sigue.y;
+	hilo *= inversesqrt(max(dot(hilo, hilo), 1e-16));
+	// Relieve de cada hebra y mechones más anchos.
+	vec2 paso = cruza * 1.4 / vec2(textureSize(hebras, 0));
+	float rel = gris ? 0.0 : texture(hebras, UV + paso).g - texture(hebras, UV - paso).g;
+	// Los mechones salen de la foto: tono de cerca contra tono de lejos.
+	float mechon = clamp((textureLod(hebras, UV, 3.0).r - textureLod(hebras, UV, 6.0).r) * 2.2, -0.5, 0.5);
+	n = normalize(n - lado * rel * 0.80 + lado * mechon * 0.60);
 	NORMAL = n;
-	float l = h.r;
+	corre = mechon * 0.40 + (detalle - 0.5) * 0.34;
 	float hebra = 0.5 + 0.5 * sin(UV.x * 97.0 + sin(UV.x * 41.0) * 3.0);
 	float bajo = clamp(-UV2.x / max(largo, 0.05), 0.0, 1.0);
 	float m = 0.0;
 	if (mechas == 1) m = smoothstep(0.38, 0.92, bajo + (hebra - 0.5) * 0.30);
 	else if (mechas == 2) m = smoothstep(0.62, 0.80, hebra) * smoothstep(0.02, 0.18, bajo) * 0.85;
-	else if (mechas == 3) m = (1.0 - smoothstep(-0.055, -0.030, UV2.y)) * smoothstep(0.02, 0.10, -UV2.x);
+	else if (mechas == 3) m = (1.0 - smoothstep(-0.055, -0.030, atras)) * smoothstep(0.02, 0.10, -UV2.x);
 	vec3 tinte = mix(color.rgb, color2.rgb, m);
-	vec3 c = tinte * mix(0.35, mix(1.9, 1.02, smoothstep(0.05, 0.55, dot(tinte, vec3(0.3, 0.59, 0.11)))), l);
-	ALBEDO = c * mix(0.45, 1.0, COLOR.r);
-	// Banda de brillo que sigue las hebras.
-	float v = 1.0 - abs(dot(n, normalize(VIEW)) - 0.72) * 3.2;
-	EMISSION = (tinte * 0.5 * (1.0 - 0.8 * smoothstep(0.1, 0.5, tinte.g)) + 0.03) * pow(clamp(v, 0.0, 1.0), 2.0) * smoothstep(0.45, 0.95, l) * 0.35 * COLOR.r;
-	ROUGHNESS = 0.55;
-	SPECULAR = 0.25;
-	ALPHA = h.a;
+	// La raíz es más oscura, la punta más clara y cada mechón tiene su propio tono.
+	tinte *= mix(0.74, 1.10, smoothstep(0.0, 0.55, bajo)) * (1.0 + mechon * 0.55);
+	tinte = max(tinte, vec3(0.020, 0.016, 0.014));  // Ni el pelo más negro es un hoyo.
+	vec3 c = tinte * 1.12 * mix(0.35, mix(1.8, 1.02, smoothstep(0.05, 0.55, dot(tinte, vec3(0.3, 0.59, 0.11)))), h.r);
+	c *= mix(0.62, 1.38, detalle);
+	ALBEDO = c * mix(0.42, 1.0, COLOR.r);
+	matiz = tinte;
+	AO = COLOR.r;
+	ROUGHNESS = 0.6;
+	SPECULAR = 0.2;
+	float corta = h.a;
+	if (suelto) {
+		// Solo quedan unas pocas hebras, cortadas a distinto largo.
+		corta *= smoothstep(0.66, 0.76, detalle) * step(0.42, ondula(UV * 17.0));
+	} else {
+		// La punta no termina en línea recta.
+		corta -= smoothstep(0.80, 1.0, bajo) * 0.55 * ondula(vec2(UV.x * 160.0, 1.0));
+	}
+	ALPHA = corta;
 	ALPHA_SCISSOR_THRESHOLD = 0.42;
 	ALPHA_ANTIALIASING_EDGE = 0.3;
 	ALPHA_TEXTURE_COORDINATE = UV * vec2(textureSize(hebras, 0));
+}
+
+void light() {
+	float nl = dot(NORMAL, LIGHT);
+	DIFFUSE_LIGHT += clamp((nl + 0.30) / 1.69, 0.0, 1.0) * ATTENUATION * LIGHT_COLOR / PI;
+	// Brillo a lo largo de la hebra: uno blanco y fino, otro ancho del color del pelo.
+	vec3 h = normalize(LIGHT + VIEW);
+	float s1 = dot(normalize(hilo + NORMAL * (corre + 0.06)), h);
+	float s2 = dot(normalize(hilo + NORMAL * (corre - 0.14)), h);
+	float b1 = pow(max(1.0 - s1 * s1, 0.0), 90.0);
+	float b2 = pow(max(1.0 - s2 * s2, 0.0), 18.0);
+	SPECULAR_LIGHT += (vec3(0.075) * b1 + (matiz * 0.26 + 0.006) * b2) * clamp(nl * 1.6 + 0.2, 0.0, 1.0) * ATTENUATION * LIGHT_COLOR / PI;
 }

@@ -135,7 +135,8 @@ func _siguiente() -> int:
 
 ## Por pestaña: nombre, zona que mira la cámara y rasgos que se eligen.
 const CAMARIN := [
-	["Rostro", 0, ["forma_nariz", "cara", "piel", "rubor"]],
+	["Rostro", 0, ["cara", "piel", "rubor"]],
+	["Formas", 0, ["forma_pomulos", "forma_menton", "forma_nariz", "forma_cejas"]],
 	["Ojos", 0, ["forma_ojos", "ojos", "sombra", "delineado", "pestanas", "cejas"]],
 	["Labios", 0, ["forma_boca", "labios", "acabado", "volumen"]],
 	["Peinado", 0, ["pelo"]],
@@ -144,7 +145,7 @@ const CAMARIN := [
 	["Joyas", 0, ["aros", "collar", "tiara", "pulsera", "cartera", "lentes"]],
 	["Zapatos", 1, ["zapatos"]],
 ]
-const TITULOS := {cara = "Cara", piel = "Piel", ojos = "Color", forma_ojos = "Forma", forma_nariz = "Nariz", forma_boca = "Forma", pelo = "Peinado", color_pelo = "Color base", mechas = "Mechas", color_mechas = "Color de mechas", acabado = "Acabado", volumen = "Volumen", cejas = "Cejas", labios = "Color", sombra = "Sombra de ojos", rubor = "Rubor", delineado = "Delineador", pestanas = "Pestañas", unas = "Uñas", guantes = "Guantes", lentes = "Lentes", aros = "Aros", collar = "Collar", tiara = "Tiara", pulsera = "Pulsera", cartera = "Cartera", zapatos = "Zapatos"}
+const TITULOS := {cara = "Cara", piel = "Piel", ojos = "Color", forma_ojos = "Forma", forma_nariz = "Nariz", forma_boca = "Forma", forma_pomulos = "Pómulos", forma_menton = "Mentón", forma_cejas = "Cejas", pelo = "Peinado", color_pelo = "Color base", mechas = "Mechas", color_mechas = "Color de mechas", acabado = "Acabado", volumen = "Volumen", cejas = "Cejas", labios = "Color", sombra = "Sombra de ojos", rubor = "Rubor", delineado = "Delineador", pestanas = "Pestañas", unas = "Uñas", guantes = "Guantes", lentes = "Lentes", aros = "Aros", collar = "Collar", tiara = "Tiara", pulsera = "Pulsera", cartera = "Cartera", zapatos = "Zapatos"}
 var _modelo := 0
 var _pestana := 0
 var _nueva := {}  ## {version, enlace} si hay una versión publicada más nueva.
@@ -223,8 +224,8 @@ func _pintar_camarin() -> void:
 	var c := _panel(1.0, -590, -14)
 	for grupo in 2:
 		var fp := UI.fila(8)
-		for p in range(grupo * 4, grupo * 4 + 4):
-			fp.add_child(_ancho(UI.boton(CAMARIN[p][0], UI.ROSA.lightened(0.45) if p == _pestana else UI.CREMA, func() -> void: _clic(ver_pestana.bind(p)), 24), 158, 52))
+		for p in range(grupo * 5, mini(grupo * 5 + 5, CAMARIN.size())):
+			fp.add_child(_ancho(UI.boton(CAMARIN[p][0], UI.ROSA.lightened(0.45) if p == _pestana else UI.CREMA, func() -> void: _clic(ver_pestana.bind(p)), 22), 126 if grupo == 0 else 158, 52))
 		c.add_child(fp)
 	var a: Dictionary = Progreso.modelos[_modelo]
 	var filas := _lista(c)
@@ -799,7 +800,7 @@ func _caminar(z: float) -> void:
 	match toma:
 		0: escena.encuadrar(Vector3(0.75 - u, 1.30, z + 4.3), Vector3(0, 0.92, z), true)
 		1: escena.encuadrar(Vector3(-1.05, 0.55, z + 4.1), Vector3(0, 0.98, z), true)
-		2: escena.encuadrar(Vector3(0.40, ojos - 0.02, z + 1.75), Vector3(0, ojos - 0.13, z), true)
+		2: escena.encuadrar(Vector3(0.62, ojos - 0.01, z + 2.75), Vector3(0, ojos - 0.13, z), true, 22.5)
 		3: escena.encuadrar(Vector3(0, 1.15, 9.8), Vector3(0, 0.90, maxf(z, 3.6)), true)
 	if toma != _toma and toma > 0:
 		escena.flash()

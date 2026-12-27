@@ -7,7 +7,7 @@ Las bases externas son **CC0** (MakeHuman Community, <https://files.makehumancom
 | Uso en el juego | Pieza original |
 |---|---|
 | Cuerpos y caras | malla base hm08 de MakeHuman, con proporciones y cuatro caras inventadas por género |
-| Pieles | `young_*` y `toigo_light_skin_*_bronze`, con el torso borrado |
+| Pieles | `young_*`, `toigo_light_skin_*_bronze`, `toigo_light_skin_female_freckles` y `onlytheghosts_young_eurasian_female` (CC0), con el torso borrado. `poros.png` es propio (`tools/poros.py`) |
 | Polera | `joepal_crude_t-shirt_female`, `elvs_crude_t-shirt_male` |
 | Camisa | `female_elegantsuit01`, `male_casualsuit03` |
 | Chaqueta | `toigo_female_suit_2`, `toigo_male_suit_3` |
