@@ -17,7 +17,7 @@ Las bases externas son **CC0** (MakeHuman Community, <https://files.makehumancom
 | Falda, sombrero, guantes | `toigo_long_full_skirt`, `fedora01`, `toigo_gloves_medium` |
 | Zapatos | `toigo_ankle_boots_*`, `toigo_ballet_flats`, `shoes04` |
 | Lentes | `toigo_round_glasses_leopard`, `spamrakuen_tbm_glasses_frames_01` |
-| Peinados | `long01`, `ponytail01`, `braid01`, `bob01`, `short01` a `short04`, `afro01`, `toigo_blunt_bob`, `toigo_blunt_bob_with_bangs`, `toigo_inverted_bob`, `faydaen_hair_1` |
+| Peinados | `long01`, `ponytail01`, `braid01`, `bob01`, `short01` a `short04`, `afro01`, `toigo_blunt_bob`, `toigo_blunt_bob_with_bangs`, `toigo_inverted_bob` |
 | Ojos, cejas y pestañas | `high-poly`, `eyebrow0xx`, `eyelashes01` a `04` |
 
 **Cuidado:** dentro de esos mismos paquetes hay piezas que declaran otra licencia (CC-BY o AGPL). Antes de sumar una, revisar la línea `license` de su `.mhclo`. MPFB, que ajusta las piezas, es GPL: se usa como herramienta y no va en el juego.

@@ -2,9 +2,10 @@
 import json, pathlib, zipfile
 R = pathlib.Path(__file__).resolve().parents[1]; O = R / "biblioteca"; O.mkdir(exist_ok=True)
 NOMBRES = dict(ondas="Ondas", largo="Liso largo", lob="Lob", bob="Bob recto", asimetrico="Asimétrico", chasquilla="Chasquilla", capas="En capas", pixie="Pixie", mono="Moño alto", cola="Cola", trenza="Trenza", afro="Afro")
-TOIGO, MH = "MakeHuman Community, toigo", "MakeHuman, recursos del sistema"; ORIGEN = dict(lob=TOIGO, bob=TOIGO, asimetrico=TOIGO, chasquilla=TOIGO, capas="MakeHuman Community, faydaen")
+TOIGO, MH = "MakeHuman Community, toigo", "MakeHuman, recursos del sistema"; ORIGEN = dict(lob=TOIGO, bob=TOIGO, asimetrico=TOIGO, chasquilla=TOIGO)
 for i, (id, nombre) in enumerate(NOMBRES.items()):
-    d = R / "build/peinados" / id; para = [g for g in ("mujer",) if (d / f"{g}.glb").exists()]
+    d = R / "build/peinados" / ("largo" if id == "capas" else id)  # Las capas las corta pelo.gdshader sobre la melena larga.
+    para = [g for g in ("mujer",) if (d / f"{g}.glb").exists()]
     ficha = dict(formato=1, id=id, tipo="peinado", nombre=nombre, para=para, licencia="CC0", origen=ORIGEN.get(id, MH), orden=i)
     with zipfile.ZipFile(O / f"{id}.zip", "w", zipfile.ZIP_DEFLATED) as z:
         def poner(n, b): q = zipfile.ZipInfo(n, (2026, 1, 1, 0, 0, 0)); q.compress_type = zipfile.ZIP_DEFLATED; z.writestr(q, b)

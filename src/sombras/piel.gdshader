@@ -104,9 +104,9 @@ void fragment() {
 	c = mix(c, cabello.rgb * 0.8, d.b * cabello.a);
 	// Junto al pelo: sombra suave y pelitos de la raíz, para que no parezca peluca.
 	float raiz = COLOR.g * float(en);
-	c *= mix(vec3(1.0), vec3(0.62, 0.48, 0.43), smoothstep(0.15, 0.80, raiz) * 0.42);
+	c *= mix(vec3(1.0), vec3(0.62, 0.48, 0.43), smoothstep(0.10, 0.85, raiz) * mix(0.18, 0.55, step(0.1, cabello.a)));
 	float pelito = smoothstep(0.55, 0.85, ruido(vec2(ur.y * 420.0 + ruido(ur * 40.0) * 5.0, ur.x * 26.0)));
-	c = mix(c, cabello.rgb * 0.7, float(en) * pelito * smoothstep(0.42, 0.85, raiz) * 0.24 * cabello.a);
+	c = mix(c, cabello.rgb * 0.7, float(en) * pelito * smoothstep(0.34, 0.80, raiz) * 0.46 * cabello.a);
 	float s = COLOR.r;
 	vec3 n = normalize(FRONT_FACING ? NORMAL : -NORMAL);
 	// Microrrelieve a escala real. Se cruza consigo mismo en otro tamaño para que no se note que se repite.
@@ -146,7 +146,7 @@ float lobulo(float nh, float r) {
 void light() {
 	float nl = dot(NORMAL, LIGHT);
 	// La luz da la vuelta en el borde de la sombra, y el rojo llega más lejos.
-	vec3 w = vec3(0.30, 0.11, 0.06);
+	vec3 w = vec3(0.30, 0.18, 0.13);
 	vec3 dif = clamp((vec3(nl) + w) / ((1.0 + w) * (1.0 + w)), 0.0, 1.0);
 	DIFFUSE_LIGHT += dif * ATTENUATION * LIGHT_COLOR / PI;
 	vec3 h = normalize(LIGHT + VIEW);

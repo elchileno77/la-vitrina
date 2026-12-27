@@ -26,11 +26,21 @@ func _init() -> void:
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var amb := Environment.new()
 	amb.background_mode = Environment.BG_COLOR
-	amb.background_color = Color("#25152f")
+	amb.background_color = Color("#0c0612")
 	amb.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	amb.ambient_light_color = Color("#d3c8da")
-	amb.ambient_light_energy = 0.55
+	amb.ambient_light_energy = 0.42
 	amb.tonemap_mode = Environment.TONE_MAPPER_AGX
+	# Color de cine: más contraste, y las ampolletas y los brillos de las telas resplandecen.
+	amb.adjustment_enabled = true
+	amb.adjustment_contrast = 1.05
+	amb.adjustment_saturation = 1.16
+	amb.tonemap_exposure = 0.86
+	amb.glow_enabled = true
+	amb.glow_intensity = 0.55
+	amb.glow_bloom = 0.02
+	amb.glow_hdr_threshold = 0.95
+	amb.glow_blend_mode = Environment.GLOW_BLEND_MODE_SCREEN
 	var mundo := WorldEnvironment.new()
 	mundo.environment = amb
 	add_child(mundo)
@@ -61,6 +71,8 @@ func _init() -> void:
 	add_child(_destello)
 	camara.fov = 35.0
 	add_child(camara)
+	_lustrar(amb)
+	_ambientar()
 	var pano := QuadMesh.new()
 	pano.size = Vector2(5.0, 4.6)
 	var tinte := ShaderMaterial.new()
@@ -109,11 +121,147 @@ func _init() -> void:
 	add_child(_papel)
 
 
+var _espejo := SubViewport.new()
+var _bajo := Camera3D.new()  ## Mira desde debajo del piso: lo que ve es el reflejo.
+var _haces := Node3D.new()
+var _gente := MultiMeshInstance3D.new()
+var _pared: Array = []  ## La sala, su cara de muro y el material que la esconde.
+const PISO := -0.008
+
+
+## Pasarela con reflejo. Se dibuja a menos de la mitad del tamaño: basta para un piso encerado.
+func _lustrar(amb: Environment) -> void:
+	_espejo.size = Vector2i(288, 512)
+	_espejo.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	_espejo.positional_shadow_atlas_size = 0
+	add_child(_espejo)
+	_espejo.add_child(_bajo)
+	var sin := amb.duplicate() as Environment
+	sin.tonemap_mode = Environment.TONE_MAPPER_LINEAR
+	sin.glow_enabled = false
+	sin.adjustment_enabled = false
+	_bajo.environment = sin
+	_bajo.cull_mask = 1
+	for m: MeshInstance3D in _sala.find_children("sala*", "MeshInstance3D", true, false):
+		m.layers = 2
+		for s in m.mesh.get_surface_count():
+			var era := m.mesh.surface_get_material(s) as BaseMaterial3D
+			if era.resource_name in ["pasarela", "piso"]:
+				var tinta := ShaderMaterial.new()
+				tinta.shader = preload("res://src/sombras/piso.gdshader")
+				tinta.set_shader_parameter("color", era.albedo_color)
+				tinta.set_shader_parameter("espejo", _espejo.get_texture())
+				tinta.set_shader_parameter("refleja", 1.0 if era.resource_name == "pasarela" else 0.6)
+				m.set_surface_override_material(s, tinta)
+			elif era.resource_name == "pared":
+				var nada := StandardMaterial3D.new()
+				nada.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+				nada.albedo_color = Color(0, 0, 0, 0)
+				_pared = [m, s, nada]
+
+
+## Haces de los focos y público en penumbra, en filas a cada lado de la pasarela.
+func _ambientar() -> void:
+	for q: Array in [[-1.9, 0.30, "#ffb7a0"], [1.9, -0.30, "#d7a8ff"], [-0.75, 0.10, "#ffe2bd"], [0.75, -0.10, "#ffe2bd"]]:
+		var cono := CylinderMesh.new()
+		cono.top_radius = 0.05
+		cono.bottom_radius = 0.80
+		cono.height = 5.0
+		cono.cap_top = false
+		cono.cap_bottom = false
+		cono.radial_segments = 32
+		var luz := ShaderMaterial.new()
+		luz.shader = preload("res://src/sombras/haz.gdshader")
+		luz.set_shader_parameter("color", Color(q[2]))
+		cono.material = luz
+		var haz := MeshInstance3D.new()
+		haz.mesh = cono
+		haz.layers = 2
+		haz.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		haz.position = Vector3(q[0], 2.35, -1.3)
+		haz.rotation = Vector3(-0.12, 0, q[1])
+		_haces.add_child(haz)
+	add_child(_haces)
+	var figura := SurfaceTool.new()
+	# Silueta torneada: caderas, cintura, hombros, cuello y cabeza con pelo.
+	figura.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var corte := [[0.0, 0.17, 0.15], [0.25, 0.15, 0.11], [0.45, 0.175, 0.115], [0.62, 0.205, 0.10], [0.70, 0.185, 0.085], [0.745, 0.10, 0.065], [0.77, 0.050, 0.050], [0.83, 0.045, 0.048], [0.865, 0.068, 0.078], [0.93, 0.088, 0.105], [1.00, 0.086, 0.105], [1.05, 0.060, 0.075], [1.075, 0.0, 0.0]]
+	const LADOS := 12
+	for q: Array in corte:
+		for k in LADOS:
+			var w := TAU * k / LADOS
+			figura.add_vertex(Vector3(cos(w) * q[1], q[0], sin(w) * q[2]))
+	for f in corte.size() - 1:
+		for k in LADOS:
+			var a0 := f * LADOS + k
+			var b0 := f * LADOS + (k + 1) % LADOS
+			for x: int in [a0, b0, a0 + LADOS, b0, b0 + LADOS, a0 + LADOS]:
+				figura.add_index(x)
+	figura.generate_normals()
+	var ropa := ShaderMaterial.new()
+	ropa.shader = preload("res://src/sombras/publico.gdshader")
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	mm.mesh = figura.commit()
+	mm.instance_count = 84
+	var az := RandomNumberGenerator.new()
+	az.seed = 21
+	for i in mm.instance_count:
+		var lado := -1.0 if i % 2 else 1.0
+		var fila := i / 2 % 3
+		var x := lado * (2.05 + 0.55 * fila + az.randf_range(-0.05, 0.05))
+		var z := -0.6 + (i / 6) * 0.60 + az.randf_range(-0.08, 0.08) + 0.25 * fila
+		var talla := az.randf_range(0.92, 1.08)
+		mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, az.randf_range(-0.4, 0.4) - lado * PI / 2).scaled(Vector3(talla * az.randf_range(0.9, 1.1), talla, talla)), Vector3(x, -0.27 + 0.14 * fila, z)))
+		mm.set_instance_color(i, Color.from_hsv(az.randf(), 0.6, 0.9))
+	_gente.multimesh = mm
+	_gente.material_override = ropa
+	_gente.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_gente.layers = 2
+	add_child(_gente)
+	for m: MeshInstance3D in _sala.find_children("publico*", "MeshInstance3D", true, false):
+		m.visible = false  # Los bustos de costura dejan su lugar a la gente.
+
+
+## Pone la cámara del reflejo y saca del medio lo que taparía a la modelo.
+func _reflejar() -> void:
+	var va := _sala.visible and _suave_camarin == false
+	_haces.visible = va
+	_gente.visible = va
+	_espejo.render_target_update_mode = SubViewport.UPDATE_ALWAYS if va else SubViewport.UPDATE_DISABLED
+	if not va:
+		return
+	var b := camara.global_basis
+	var voltea := func(d: Vector3) -> Vector3: return Vector3(d.x, -d.y, d.z)
+	var o := camara.global_position
+	_bajo.global_transform = Transform3D(Basis(voltea.call(b.x), -voltea.call(b.y), voltea.call(b.z)), Vector3(o.x, 2.0 * PISO - o.y, o.z))
+	_bajo.fov = camara.fov
+	_bajo.near = camara.near
+	_bajo.keep_aspect = camara.keep_aspect
+	var t := get_viewport().get_visible_rect().size
+	var quiere := Vector2i((t * 512.0 / maxf(t.y, 1.0)).round())
+	if _espejo.size != quiere:
+		_espejo.size = quiere
+	if persona:
+		(_gente.material_override as ShaderMaterial).set_shader_parameter("modelo", persona.position)
+	var detras := libre and o.z < -1.5
+	for n: String in ["cortinas*", "marco*", "rollos*"]:
+		for m: MeshInstance3D in _sala.find_children(n, "MeshInstance3D", true, false):
+			m.visible = not detras
+	if _pared:
+		(_pared[0] as MeshInstance3D).set_surface_override_material(_pared[1], _pared[2] if detras else null)
+
+
+var _suave_camarin := false
+
+
 func _de_gala(si: bool) -> void:
 	_sala.visible = not si
 	_telon.visible = si
 	for c in _contornos:
 		c.visible = si
+		c.light_energy = 1.5
 
 
 func poner(aspecto: Dictionary, piezas: Array = []) -> void:
@@ -175,10 +323,16 @@ func encargo() -> void:
 
 
 func _iluminar(espejo: bool) -> void:
-	_suave.position = Vector3(0.95, 2.15, 1.9)  # De lado y desde arriba, como en un estudio: le da volumen a la cara.
-	_suave.light_energy = 0.76 if espejo else 0.0
-	_sol.light_energy = 0.22 if espejo else 0.37
-	_foco.light_energy = 0.12 if espejo else 0.20
+	_suave_camarin = espejo
+	# Retrato: luz principal de lado y desde arriba, relleno del ambiente y dos luces atrás que separan el pelo del fondo.
+	_suave.position = Vector3(1.05, 2.35, 1.75)
+	_suave.light_energy = 0.98 if espejo else 0.0
+	_sol.light_energy = 0.16 if espejo else 0.40
+	_foco.light_energy = 0.10 if espejo else 0.26
+	if espejo:
+		for c in _contornos:
+			c.visible = true
+			c.light_energy = 0.8
 
 
 ## Camarín: zona 0 cara, 1 zapatos, 3 cuerpo entero, 2 manos. El rostro siempre queda en el cuadro.
@@ -239,10 +393,8 @@ func soltar_camara() -> void:
 var _luces: MultiMeshInstance3D
 
 
-## Con la cámara libre se ve toda la sala: sin público que se cruce por delante y con luces de ciudad alrededor.
+## Con la cámara libre se ve toda la sala, con luces de ciudad alrededor.
 func _alrededor(si: bool) -> void:
-	for m in _sala.find_children("publico*", "MeshInstance3D", true, false):
-		(m as MeshInstance3D).visible = not si
 	if si and _luces == null:
 		var az := RandomNumberGenerator.new()
 		az.seed = 7
@@ -317,6 +469,11 @@ var _destello := OmniLight3D.new()
 var _disparos := 0
 var _mira_actual := Vector3(0, 0.4, 0)
 func _process(delta: float) -> void:
+	_mover(delta)
+	_reflejar()
+
+
+func _mover(delta: float) -> void:
 	if libre and persona:
 		_orbitar(delta)
 		_foco.position = persona.position + Vector3(0, 4.6, 2.1)

@@ -10,7 +10,7 @@ const MODELOS := ["res://assets/modelos/mujer.glb"]
 const DIR := "res://assets/personas/"
 enum Pose { QUIETO, CAMINAR, POSAR, CELEBRAR, PENA, JARRA, PERFIL, HOMBRO }
 ## Lo que se suma a todos los rostros: nariz chica y respingada, mejillas menos llenas, mandíbula fina y labio inferior delgado.
-const AFINA := {ojos_grandes = 0.75, pomulos = -0.35, mejillas = -0.10, mandibula = -0.40, menton_fino = 0.40, boca_ancha = -0.10, labio_bajo = -0.35, nariz_corta = 0.40, nariz_fina = 0.10, nariz_griega = -0.10}
+const AFINA := {ojos_grandes = 0.75, pomulos = -0.35, mejillas = -0.10, mandibula = -0.20, menton_fino = 0.40, boca_ancha = -0.10, labio_bajo = -0.35, nariz_corta = 0.40, nariz_fina = 0.10, nariz_griega = -0.10}
 ## Color parejo de la cara en cada piel, entre el de la foto y el del cuello para que calcen.
 const TONO_CARA: Array[Vector3] = [Vector3(0.867, 0.712, 0.606), Vector3(0.841, 0.637, 0.516), Vector3(0.870, 0.716, 0.599), Vector3(0.390, 0.248, 0.190), Vector3(0.725, 0.487, 0.342), Vector3(0.831, 0.666, 0.550)]
 ## Proporción de pasarela: unas 7,6 cabezas de alto. Pelo, aros y gorros siguen a la cabeza.
@@ -68,6 +68,7 @@ var _tela_puesta: Array = ["", "", ""]
 var _piel := ShaderMaterial.new()
 var _pelo := ShaderMaterial.new()
 var _sueltos := ShaderMaterial.new()  ## Pelos sueltos sobre el peinado.
+var _rulos: Array[ShaderMaterial] = []  ## Afro: capas de rulos, de adentro hacia afuera.
 # Cada persona tiene sus materiales. Antes se usaban valores por instancia, y en algunos equipos podía faltar piel.
 var _piel_pierna := ShaderMaterial.new()
 var _piel_brazo := ShaderMaterial.new()
@@ -128,13 +129,23 @@ func arreglar(como: Dictionary) -> void:
 	_piel.set_shader_parameter("unas", Aspecto.color("unas", aspecto.unas))
 	_piel.set_shader_parameter("delineado", 0.9 * aspecto.delineado)
 	var tinte: Color = Aspecto.color("color_pelo", aspecto.color_pelo)
-	_piel.set_shader_parameter("cabello", Color(tinte.darkened(0.25), 0.75))
+	_piel.set_shader_parameter("cabello", Color(tinte.darkened(0.25), 0.0 if aspecto.pelo in ["pixie", "chasquilla", "asimetrico"] else 0.75))  # Con flequillo la frente no lleva pelitos.
 	for k: String in ["piel", "poros", "claridad", "tono", "base_cara", "maquillaje", "detalle", "unas"]:
 		_piel_pierna.set_shader_parameter(k, _piel.get_shader_parameter(k))
 		_piel_brazo.set_shader_parameter(k, _piel.get_shader_parameter(k))
+	if aspecto.pelo == "afro" and _rulos.is_empty():
+		for i in 5:
+			var capa := ShaderMaterial.new()
+			capa.shader = _pelo.shader
+			if i > 0:
+				_rulos[i - 1].next_pass = capa
+			_rulos.append(capa)
 	_peinar("color", tinte)
+	_peinar("capas", aspecto.pelo == "capas")
 	_peinar("color2", Aspecto.color("color_mechas", aspecto.color_mechas))
 	_peinar("mechas", aspecto.mechas)
+	for i in _rulos.size():
+		_rulos[i].set_shader_parameter("rizo", 0.02 + 0.98 * i / 4.0)
 	_poner_paquete("pelo_", aspecto.pelo)
 	_poner_paquete("extra_", aspecto.lentes if aspecto.lentes is String else "")
 	if _mallas.has("pelo_" + aspecto.pelo):
@@ -228,7 +239,7 @@ static func _rostro(n: String, a_: Dictionary, pelo: Mesh = null) -> ArrayMesh:
 
 ## Óvalo de la cara: cuánto entra cada costado según la altura (metros bajo la coronilla).
 ## El molde trae la mandíbula tan ancha como las sienes; una cara real se angosta desde el pómulo.
-const OVALO := [[0.105, 0.0], [0.125, 0.05], [0.150, 0.10], [0.170, 0.115], [0.190, 0.11], [0.208, 0.08], [0.240, 0.0]]
+const OVALO := [[0.080, 0.0], [0.105, 0.09], [0.125, 0.125], [0.150, 0.125], [0.170, 0.110], [0.190, 0.085], [0.208, 0.07], [0.240, 0.0]]
 const CORONILLA := 1.9373
 
 
@@ -263,9 +274,9 @@ static func _caracter(cara: int) -> Dictionary:
 	az.seed = 7919 * (cara + 3)
 	var de := func(a: float, b: float) -> float: return az.randf_range(a, b)
 	_caracteres[cara] = {
-		rasgos = {ojos_grandes = de.call(-0.10, 0.65), ojos_rasgados = de.call(-0.60, 0.50), ojos_separados = de.call(-0.50, 0.50), ceja_alta = de.call(-0.60, 0.50), pomulos = de.call(-0.45, 0.55), mejillas = de.call(-0.35, 0.45)},
+		rasgos = {ojos_grandes = de.call(-0.10, 0.65), ojos_rasgados = de.call(-0.60, 0.50), ojos_separados = de.call(-0.50, 0.50), ceja_alta = de.call(-0.60, 0.50), pomulos = de.call(-0.45, 0.55), mejillas = de.call(-0.50, 0.05)},
 		nariz_sale = de.call(0.04, 0.20), nariz_ancho = de.call(-0.10, 0.08) + 0.10 * Caras.RECETAS[cara][0], nariz_sube = de.call(-0.0015, 0.0025),
-		ovalo = de.call(0.60, 1.60), corta = de.call(0.02, 0.13), quijada = de.call(-0.05, 0.09), frente = de.call(-0.03, 0.04),
+		ovalo = de.call(0.45, 1.15), corta = de.call(0.02, 0.10), quijada = de.call(-0.07, 0.01), frente = de.call(-0.03, 0.04),
 		parpado = de.call(0.02, 0.20), sonrisa = de.call(0.02, 0.32), menton = de.call(-0.0045, 0.0035),
 		boca_ancho = de.call(-0.13, 0.02), labio = de.call(0.12, 0.34) - 0.10 * Caras.RECETAS[cara][0], boca_sube = de.call(0.0010, 0.0034),
 	}
@@ -439,13 +450,13 @@ func _poner_paquete(prefijo: String, id: String) -> void:
 	m.skeleton = NodePath("..")
 	m.extra_cull_margin = 1.0
 	_mallas[prefijo + id] = m
-	var mat: Material = _pelo if prefijo == "pelo_" else Biblioteca.material(id)
+	var mat: Material = Biblioteca.material(id) if prefijo != "pelo_" else _rulos[0] if id == "afro" else _pelo
 	for s in m.mesh.get_surface_count():
 		m.set_surface_override_material(s, mat)
 
 
 ## Cuánto se conserva del volumen que un peinado trae sobre el cráneo. Los recogidos ya vienen ceñidos.
-const VOLUMEN := {"cola": 1.0, "mono": 1.0, "afro": 0.55, "capas": 0.60, "trenza": 0.50, "asimetrico": 0.55, "pixie": 0.50}
+const VOLUMEN := {"cola": 1.0, "mono": 1.0, "afro": 0.55, "trenza": 0.50, "asimetrico": 0.55, "pixie": 0.50}
 const VOLUMEN_COMUN := 0.32
 const CRANEO := Vector3(0.0, 1.83, 0.04)  ## Centro de la cabeza, a la altura de las sienes.
 const VUELTA := 32
@@ -1079,5 +1090,5 @@ func alto_cara() -> float:
 
 ## Los dos materiales del pelo comparten todos los valores.
 func _peinar(que: String, valor: Variant) -> void:
-	_pelo.set_shader_parameter(que, valor)
-	_sueltos.set_shader_parameter(que, valor)
+	for m: ShaderMaterial in [_pelo, _sueltos] + _rulos:
+		m.set_shader_parameter(que, valor)
