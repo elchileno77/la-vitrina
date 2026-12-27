@@ -387,15 +387,16 @@ func _animar(delta: float) -> void:
 			g.Neck = Vector3(0, -0.07, -0.02)
 			g.Head = Vector3(-0.03, -0.09 + sin(_t * 0.5) * 0.06, -0.02)
 		Pose.CELEBRAR:
-			var b := sin(_t * 6.5)
-			for l: String in ["Left", "Right"]:
-				var signo := 1.0 if l == "Left" else -1.0
-				g[l + "Arm"] = Vector3(-0.55, 0, signo * 0.75)
-				g[l + "ForeArm"] = Vector3(-1.55 + b * 0.10 * signo, 0, 0)
-			lugar += Vector3(-b * 0.02, -0.012, 0)
-			g.Spine2 = Vector3(-0.04, 0, b * 0.04)
-			g.Hips = Vector3(0, 0, -b * 0.035)
-			g.Head = Vector3(-0.06, 0, b * 0.05)
+			var b := sin(_t * 5.0)
+			# Saluda al público con la derecha.
+			g.RightArm = Vector3(-0.45, 0, -0.55)
+			g.RightForeArm = Vector3(_codo.Right - 2.35, -1.25, b * 0.16)
+			lugar += Vector3(0.03, 0, 0)
+			pies.Right[0].z = 0.06
+			g.Hips = Vector3(0, 0, 0.05)
+			g.Spine1 = Vector3(-0.02, 0, -0.04)
+			g.Spine2 = Vector3(-0.03, 0, -0.02 + b * 0.01)
+			g.Head = Vector3(-0.04, 0, 0.05 + b * 0.015)
 		Pose.PENA:
 			g.Spine = Vector3(0.05, 0, 0)
 			g.Spine1 = Vector3(0.07 + resp * 0.01, 0, 0)

@@ -30,8 +30,9 @@ vec3 inclinar(vec3 n, vec3 p, vec2 uv, vec3 m) {
 void fragment() {
 	vec2 u = UV2 * repeticion;
 	vec3 c = texture(tela, u).rgb;
-	if (con_costura) c *= mix(1.0, max(texture(costura, UV).r * 2.0, 0.55), 0.85);
-	float sombra = COLOR.r;
+	if (con_costura) c *= mix(1.0, max(texture(costura, UV).r * 2.0, 0.72), 0.85);
+	// Por fuera la sombra propia es suave; si no, mancha las telas claras.
+	float sombra = FRONT_FACING ? mix(0.72, 1.0, smoothstep(0.3, 1.0, COLOR.r)) : COLOR.r;
 	vec3 n = normalize(NORMAL);
 	if (con_relieve) { vec3 r = texture(relieve, UV).xyz * 2.0 - 1.0; n = inclinar(n, VERTEX, UV, vec3(r.xy, max(r.z, 0.2))); }
 	vec3 m = texture(trama, u).xyz * 2.0 - 1.0;
