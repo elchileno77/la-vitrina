@@ -502,7 +502,7 @@ func abrir(n: int) -> void:
 	_cambiar(Estado.ENCARGO)
 	sonido.musica("taller")
 	escena.poner(Progreso.modelos[int(partida.nivel.modelo)])
-	escena.taller()
+	escena.encargo()
 	var c := _panel(1.0, -650, -40)
 	c.add_child(UI.texto("ENCARGO %d" % (n + 1), 26, UI.ROSA))
 	c.add_child(UI.texto(partida.nivel.titulo, 48))
@@ -525,6 +525,9 @@ func ir_taller() -> void:
 	parte = _primera_libre()
 	prenda = ""
 	tela = ""
+	if estado == Estado.ENCARGO:
+		escena.persona.pose = Persona.Pose.QUIETO
+		escena.taller(false)
 	_pintar_taller()
 
 
@@ -730,7 +733,7 @@ func desfilar() -> void:
 	_toma = -1
 	_desfile = create_tween()
 	_paso(0.0)
-	_desfile.tween_method(_paso, 0.0, 1.0, 5.4)
+	_desfile.tween_method(_paso, 0.0, 1.0, 4.9)
 	# Al fondo: dos poses, media vuelta para mostrar la espalda y vuelta al frente.
 	var remate: int = [Persona.Pose.JARRA, Persona.Pose.PERFIL][actual % 2]
 	_posar(Persona.Pose.POSAR, Vector3(0, 1.15, 9.8), Vector3(0, 0.90, FONDO), 1.5, true)

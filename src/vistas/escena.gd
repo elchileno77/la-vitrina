@@ -99,28 +99,46 @@ func poner(aspecto: Dictionary, piezas: Array = []) -> void:
 		persona.vestir_todo(piezas)
 
 
-## Vitrina de la portada: hasta dos atuendos ganados, o dos de muestra.
+## Portada: tres modelos de gala. Los atuendos ganados toman su lugar, del centro hacia los lados.
 func portada(modelos: Array, guardados: Array) -> void:
-	var muestra: Array = [[0, [["blusa", "lunares"], ["falda", "seda"], ["sombrero", "lunares"]]], [1, [["chaqueta", "lentejuelas"], ["campana", "mezclilla"], ["boina", "lentejuelas"]]]]
+	var muestra: Array = [[0, [["alfombra", "saten"], ["", ""], ["", ""]]], [1, [["sirena", "terciopelo"], ["", ""], ["", ""]]], [2, [["gala", "lentejuelas"], ["", ""], ["", ""]]]]
 	for i in guardados.size():
+		var libre: int = muestra[i][0]
+		for k in range(i + 1, 3):
+			if muestra[k][0] == int(guardados[i][0]):
+				muestra[k][0] = libre  # Que no salga dos veces la misma modelo.
 		muestra[i] = guardados[i]
 	poner(modelos[int(muestra[0][0])], muestra[0][1])
-	persona.position = Vector3(-0.52, 0, 0)
-	persona.rotation.y = 0.18
+	persona.position = Vector3(0, 0, 0.55)
+	persona.rotation.y = 0.10
 	persona.pose = Persona.Pose.POSAR
-	var otro := Persona.new(modelos[int(muestra[1][0])], 1.7)
-	add_child(otro)
-	otro.vestir_todo(muestra[1][1])
-	otro.position = Vector3(0.52, 0, -0.1)
-	otro.rotation.y = -0.18
-	_extras.append(otro)
-	encuadrar(Vector3(0, 1.2, 7.4), Vector3(0, 1.02, 0), true)
+	for i in [1, 2]:
+		var lado := -1.0 if i == 1 else 1.0
+		var otra := Persona.new(modelos[int(muestra[i][0])], 1.7 * i)
+		add_child(otra)
+		otra.vestir_todo(muestra[i][1])
+		otra.position = Vector3(0.66 * lado, 0, -0.25)
+		otra.rotation.y = -0.30 * lado
+		otra.pose = Persona.Pose.POSAR
+		_extras.append(otra)
+	_suave.position = Vector3(1.3, 2.5, 3.0)
+	_suave.light_energy = 0.62
+	_sol.light_energy = 0.26
+	encuadrar(Vector3(0, 1.38, 7.6), Vector3(0, 1.05, 0), true, 29.0)
 
 
-func taller() -> void:
+func taller(ya := true) -> void:
 	persona.position = Vector3.ZERO
 	persona.rotation.y = 0.0
-	encuadrar(Vector3(0, 1.0, 7.9), Vector3(0, 0.20, 0), true)
+	encuadrar(Vector3(0, 1.0, 7.9), Vector3(0, 0.20, 0), ya)
+
+
+## Encargo: de la cadera a la cabeza, en la mitad de arriba que deja libre el panel.
+func encargo() -> void:
+	persona.position = Vector3.ZERO
+	persona.rotation.y = 0.12
+	persona.pose = Persona.Pose.POSAR
+	encuadrar(Vector3(0, 1.30, 6.6), Vector3(0.02, 0.98, 0), true, 23.5)
 
 
 func _iluminar(espejo: bool) -> void:

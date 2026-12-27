@@ -144,10 +144,7 @@ def arriba():
         m = uv_tela(pieza("top")); SAL["top"] = unir([con(acabado(coser(m, 0, 0, lambda q, h: smoothstep(cint + .10, cint + .20, q.co[:, 2]), suelto=.02, doblez=.5, minimo=.006)), "tela")]); log("top")
     if quiero("vestido"):
         m = uv_tela(pieza("vestido")); m.w = pesos_vestido(m); SAL["vestido"] = unir([con(acabado(coser(m, 0, 0, lambda q, h: smoothstep(cint - .04, cint + .05, q.co[:, 2]), suelto=.02, doblez=.2, cuadros=34, grav=1, minimo=.007), alcance=.10), "tela")]); log("vestido")
-    if quiero("gala"):
-        m = uv_tela(pieza("gala")); m.w = pesos_vestido(m); k = 1 - smoothstep(tob, rod, m.co[:, 2]); m.co[:, :2] *= (1 - .32 * k)[:, None]; m.co[:, 2] = np.maximum(m.co[:, 2] + .055 * k, .02)      # la cola, más angosta para poder caminar
-        SAL["gala"] = unir([con(acabado(coser(m, 1, 1, lambda q, h: smoothstep(cad - .22, cad - .02, q.co[:, 2]), suelto=.0, doblez=4., cuadros=14, grav=.35, minimo=.006), alcance=.10), "tela")]); log("gala")
-    for n in ("vestido", "gala"):
+    for n in ("vestido",):
         if n in SAL: apretar(SAL[n], .010, lambda co: smoothstep(cue - .075, cue - .05, co[:, 2])); separar(SAL[n], .005)
     if "blusa" in SAL:
         m = cerrar_frente(SAL["blusa"] if mujer else sin_forro(SAL["blusa"])); SAL.update(blusa=m); d = np.min([np.linalg.norm(m.co - at("LeftHand") * [k, 1, 1], axis=1) for k in (1, -1)], axis=0); m.col = np.maximum(m.col, .85 * (1 - smoothstep(.09, .13, d)))      # el puño es doble: sin sombra entre capas

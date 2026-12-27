@@ -10,7 +10,12 @@ const MODELOS := ["res://assets/modelos/mujer.glb"]
 const DIR := "res://assets/personas/"
 enum Pose { QUIETO, CAMINAR, POSAR, CELEBRAR, PENA, JARRA, PERFIL, HOMBRO }
 ## Lo que se suma a todos los rostros: nariz chica y respingada, mejillas menos llenas, mandíbula fina y labio inferior delgado.
-const AFINA := {mejillas = -0.55, mandibula = -0.35, menton_fino = 0.25, labio_bajo = -0.45, nariz_corta = 0.40, nariz_fina = 0.35, nariz_griega = -0.45}
+const AFINA := {ojos_grandes = 1.2, pomulos = -0.95, mejillas = 0.14, mandibula = -0.25, menton_fino = 0.25, boca_ancha = -0.25, labio_bajo = -0.45, nariz_corta = 0.40, nariz_fina = 0.35, nariz_griega = -0.45}
+## Color parejo de la cara en cada piel, entre el de la foto y el del cuello para que calcen.
+const TONO_CARA: Array[Vector3] = [Vector3(0.867, 0.712, 0.606), Vector3(0.841, 0.637, 0.516), Vector3(0.870, 0.716, 0.599), Vector3(0.390, 0.248, 0.190), Vector3(0.725, 0.487, 0.342), Vector3(0.831, 0.666, 0.550)]
+## Proporción de pasarela: unas 7,6 cabezas de alto. Pelo, aros y gorros siguen a la cabeza.
+const CABEZA := 1.10
+const HOMBROS := 0.88
 const SIN_MANGAS := ["corse", "sirena", "alfombra", "baile", "coctel"]
 const TAPA_BRAZOS := ["blusa", "chaqueta", "abrigo", "blazer", "tapado"]
 const TAPA_PIERNAS := ["pantalon", "campana"]
@@ -34,9 +39,9 @@ var _raiz: Node3D
 var _mallas := {}
 var _hueso := {}
 ## Metros que avanza con dos pasos. El paso sale de la distancia y no del reloj: así el pie no resbala.
-const ZANCADA := 5.5 / 4.5
+const ZANCADA := 5.5 / 4.0
 const APOYO := 0.62          ## Parte del ciclo en que el pie está en el suelo.
-const CONTACTO := 0.27       ## Qué tan adelante cae el talón.
+const CONTACTO := 0.325      ## Qué tan adelante cae el talón.
 const ATRAS := -0.05         ## Del tobillo al punto en que pivota el talón.
 ## Inclinación del pie en el ciclo (grados, + es punta abajo): cae el talón, apoya plano, despega y cuelga.
 const PIE := [[-0.10, -10.0], [-0.03, -16.0], [0.0, -16.0], [0.07, -3.0], [0.12, 0.0], [0.33, 0.0], [0.48, 17.0], [0.56, 35.0], [0.62, 50.0], [0.70, 46.0], [0.80, 14.0], [0.90, -10.0], [0.97, -16.0], [1.0, -16.0], [1.07, -3.0]]
@@ -102,10 +107,16 @@ func arreglar(como: Dictionary) -> void:
 	_piel.set_shader_parameter("piel", load(DIR + "piel_%s_%d.jpg" % [g, aspecto.piel]))
 	_piel.set_shader_parameter("poros", preload("res://assets/personas/poros.png"))
 	var propio: bool = aspecto.piel == 3 and Caras.TONO.has(aspecto.cara)
-	_piel.set_shader_parameter("claridad", [0.92, 0.98, 0.98, 1.55 if propio else 1.35, 0.90, 0.96][aspecto.piel])
+	_piel.set_shader_parameter("claridad", [0.92, 0.98, 0.98, 1.12 if propio else 1.05, 0.90, 0.96][aspecto.piel])
 	var tono: Color = Caras.TONO[aspecto.cara] if propio else Color.WHITE
 	_piel.set_shader_parameter("tono", Vector3(tono.r, tono.g, tono.b))
-	_piel.set_shader_parameter("terso", 0.75 if propio else 0.0)
+	_piel.set_shader_parameter("rostro", preload("res://assets/personas/rostro.png"))
+	_piel.set_shader_parameter("afeites", preload("res://assets/personas/afeites.png"))
+	_piel.set_shader_parameter("cejas", preload("res://assets/personas/cejas.png"))
+	_piel.set_shader_parameter("ceja", Vector4(float(aspecto.cejas == 0), float(aspecto.cejas == 1), float(aspecto.cejas == 2), float(aspecto.cejas == 3)) * 0.92)
+	_piel.set_shader_parameter("tinta_ceja", Aspecto.color("color_pelo", aspecto.color_pelo).darkened(0.45))
+	_piel.set_shader_parameter("base_cara", TONO_CARA[aspecto.piel])
+	_piel.set_shader_parameter("pecas", 0.75 if aspecto.piel == 5 else 0.12)
 	_piel.set_shader_parameter("maquillaje", load(DIR + "maquillaje_%s.png" % g))
 	_piel.set_shader_parameter("detalle", load(DIR + "detalle_%s.png" % g))
 	_piel.set_shader_parameter("labios", Aspecto.color("labios", aspecto.labios))
@@ -116,7 +127,7 @@ func arreglar(como: Dictionary) -> void:
 	_piel.set_shader_parameter("delineado", 0.9 * aspecto.delineado)
 	var tinte: Color = Aspecto.color("color_pelo", aspecto.color_pelo)
 	_piel.set_shader_parameter("cabello", Color(tinte.darkened(0.25), 0.75))
-	for k: String in ["piel", "poros", "claridad", "tono", "terso", "maquillaje", "detalle", "unas"]:
+	for k: String in ["piel", "poros", "claridad", "tono", "base_cara", "maquillaje", "detalle", "unas"]:
 		_piel_pierna.set_shader_parameter(k, _piel.get_shader_parameter(k))
 	_peinar("color", tinte)
 	_peinar("color2", Aspecto.color("color_mechas", aspecto.color_mechas))
@@ -300,6 +311,10 @@ func _relajar_manos() -> void:
 				_dedos[l + "Hand%s%d" % [d, k + 1]] = giro
 		# Mano más chica en ella; los dedos heredan la escala.
 		_esq.set_bone_pose_scale(_hueso[l + "Hand"], Vector3.ONE * 0.92)
+		# Hombros más juntos: el molde los trae anchos para una cabeza de este porte.
+		var brazo: int = _hueso[l + "Arm"]
+		_esq.set_bone_pose_position(brazo, _esq.get_bone_rest(brazo).origin * HOMBROS)
+	_esq.set_bone_pose_scale(_hueso.Head, Vector3.ONE * CABEZA)
 
 
 func _reposo(hueso: String) -> Transform3D:
@@ -437,7 +452,7 @@ func vestir_todo(piezas: Array) -> void:
 
 ## Decide qué mallas se ven. Lo que queda bajo la ropa se esconde para que no la atraviese.
 func _mostrar() -> void:
-	var ver := ["cabeza", "malla", "ojos", "pestana%d" % aspecto.pestanas, "ceja%d" % aspecto.cejas, "zapato%d" % aspecto.zapatos]
+	var ver := ["cabeza", "malla", "ojos", "pestana%d" % aspecto.pestanas, "zapato%d" % aspecto.zapatos]
 	ver.append_array(puesto)
 	ver.append("guantes" if aspecto.guantes else "manos")
 	if puesto[0] not in TAPA_BRAZOS:
@@ -476,7 +491,8 @@ func _mostrar() -> void:
 	_piel_pierna.set_shader_parameter("tope", tope)
 	_forro.set_shader_parameter("desde", -9.0 if tope > 8.0 else 1.02)
 	_forro.set_shader_parameter("sisa", 0.128 if puesto[0] in SIN_MANGAS else 9.0)
-	_forro.set_shader_parameter("axila", Aspecto.MUESTRA_PIEL[aspecto.piel].darkened(0.12))
+	var ax: Vector3 = TONO_CARA[aspecto.piel] * (_piel.get_shader_parameter("tono") as Vector3) * float(_piel.get_shader_parameter("claridad")) * 0.86
+	_forro.set_shader_parameter("axila", ax)
 	# El forro que asoma por el escote toma el color de la tela.
 	_forro.set_shader_parameter("tono", Reglas.TELAS[_tela_puesta[0]].color.darkened(0.35) if puesto[0] != "" else Color("#26232b"))
 	_taco = maxf(0.0, -(_mallas["zapato%d" % aspecto.zapatos] as MeshInstance3D).mesh.get_aabb().position.y - 0.002)
@@ -549,6 +565,8 @@ func _animar(delta: float) -> void:
 	# Codos apenas doblados, colgando.
 	for l: String in ["Left", "Right"]:
 		g[l + "ForeArm"] = Vector3(_codo[l] - 0.30, 0, 0)
+	if pose != Pose.CAMINAR:
+		_peinar("vaiven", Vector2(peso * 0.004, 0))
 	match pose:
 		Pose.QUIETO:
 			# Peso en una pierna, que cambia despacio; los pies no se mueven.
@@ -674,6 +692,8 @@ func _marcha(g: Dictionary, pies: Dictionary) -> Vector3:
 	# Mientras más larga la falda, más cortos los pasos.
 	var largo: float = _faldon().get("paso", 1.0)
 	var f := metros / (ZANCADA * largo) + 0.30
+	# Nadie da dos pasos iguales.
+	var viva := 1.0 + 0.05 * sin(metros * 1.9) + 0.03 * sin(metros * 4.3 + 1.0)
 	for l: String in ["Left", "Right"]:
 		var signo := 1.0 if l == "Left" else -1.0
 		var c := fposmod(f + (0.0 if l == "Left" else 0.5), 1.0)
@@ -686,24 +706,31 @@ func _marcha(g: Dictionary, pies: Dictionary) -> Vector3:
 			z = fin * (2 * u * u * u - 3 * u * u + 1) + CONTACTO * (3 * u * u - 2 * u * u * u) - 0.30 * ((u * u * u - 2 * u * u + u) + (u * u * u - u * u))
 			alto = 0.035 * pow(sin(PI * u), 2.0)
 			dedos = 0.8 * (1.0 - smoothstep(0.0, 0.4, u))
-		pies[l] = [Vector3(signo * 0.045, alto, z * largo), _inclinacion(c) * largo, 0.14, dedos]
-		# El brazo va con la pierna contraria y el codo lo sigue un poco después.
-		g[l + "Arm"] = Vector3(0.06 + 0.23 * cos(TAU * c) * largo, 0, signo * 0.03)
-		g[l + "ForeArm"] = Vector3(_codo[l] - 0.30 + 0.13 * cos(TAU * (c - 0.07)) * largo, 0, 0)
-		g[l + "Hand"] = Vector3(0.05 * cos(TAU * (c - 0.14)), 0, 0)
-	var giro := -cos(TAU * f) * largo            # Hacia adelante el lado de la pierna que avanza.
-	var carga := sin(TAU * (f - 0.05))           # 1 con el peso en la izquierda, -1 en la derecha.
-	var tarde := -cos(TAU * (f - 0.04)) * largo  # Los hombros responden un poco después.
-	var ladeo := 0.098
-	g.Hips = Vector3(0.02, giro * 0.14, carga * ladeo)
-	g.Spine1 = Vector3(-0.015, -giro * 0.06 - tarde * 0.04, -carga * ladeo * 0.65)
-	g.Spine2 = Vector3(-0.045, -tarde * 0.07, -carga * ladeo * 0.45)
+		# Un pie cae delante del otro; al pasar, el que va en el aire rodea al apoyado.
+		var rodeo := 0.0 if c <= APOYO else sin(PI * (c - APOYO) / (1.0 - APOYO))
+		pies[l] = [Vector3(signo * (0.022 + 0.035 * rodeo), alto, z * largo), _inclinacion(c) * largo, 0.10, dedos]
+		# El brazo cuelga y se mece desde el hombro, más hacia atrás que hacia adelante. Codo y mano llegan después.
+		var brazo := lerpf(0.55, 1.0, largo) * viva
+		g[l + "Arm"] = Vector3(0.12 + 0.24 * cos(TAU * (c - 0.02)) * brazo, 0, signo * 0.095)
+		g[l + "ForeArm"] = Vector3(_codo[l] - 0.17 + 0.13 * cos(TAU * (c - 0.11)) * brazo, 0, 0)
+		g[l + "Hand"] = Vector3(0.12 * cos(TAU * (c - 0.20)) * brazo, 0, 0)
+	var giro := -cos(TAU * f) * largo * viva      # Hacia adelante el lado de la pierna que avanza.
+	var carga := sin(TAU * (f - 0.05))            # 1 con el peso en la izquierda, -1 en la derecha.
+	var tarde := -cos(TAU * (f - 0.06)) * largo * viva  # Los hombros responden un poco después.
+	var ladeo := 0.080 * viva  # Unos 5°, como al andar de verdad: más que eso se ve actuado.
+	# Cadera adelante y hombros atrás, como en la pasarela.
+	g.Hips = Vector3(-0.030, giro * 0.11, carga * ladeo)
+	g.Spine = Vector3(-0.010, -giro * 0.03, -carga * ladeo * 0.30)
+	g.Spine1 = Vector3(-0.030, -giro * 0.04 - tarde * 0.02, -carga * ladeo * 0.42)
+	g.Spine2 = Vector3(-0.045, -tarde * 0.09, -carga * ladeo * 0.34)
 	# La cabeza deshace lo que gira el tronco: la mirada queda al frente.
-	var resto := Vector3(-0.020, giro * 0.08 - tarde * 0.11, -carga * ladeo * 0.10)
-	g.Neck = -resto * 0.5
-	g.Head = -resto * 0.5
-	var baja := lerpf(0.012, 0.0205, largo)
-	return Vector3(carga * 0.022, -baja - 0.0135 * largo * cos(2.0 * TAU * (f - 0.02)), 0)
+	var resto := Vector3(-0.110, giro * 0.04 - tarde * 0.11, -carga * ladeo * 0.06)
+	g.Neck = -resto * 0.55
+	g.Head = -resto * 0.42
+	# El pelo se queda atrás y llega tarde a cada paso.
+	_peinar("vaiven", Vector2(-0.014 * sin(TAU * (f - 0.17)), -0.010 - 0.006 * cos(2.0 * TAU * (f - 0.15))) * largo)
+	var baja := lerpf(0.008, 0.0165, largo)
+	return Vector3(carga * 0.020, -baja - 0.0125 * largo * cos(2.0 * TAU * (f - 0.02)), 0)
 
 
 static func _inclinacion(c: float) -> float:
@@ -775,7 +802,7 @@ func _volar(pies: Dictionary) -> void:
 
 ## Alto de los ojos, para encuadrar la cara.
 func alto_cara() -> float:
-	return _reposo("Head").origin.y + 0.075 + _taco
+	return _reposo("Head").origin.y + 0.075 * CABEZA + _taco
 
 
 ## Los dos materiales del pelo comparten todos los valores.

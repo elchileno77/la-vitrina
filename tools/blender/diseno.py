@@ -24,13 +24,14 @@ def cortar(m, valor):
     return Mesh(np.array(co), faces, us, np.array(w)).keep([True] * len(faces))
 
 
-def corpino(escote, zbajo, tirante=None, aire=.009, filas=70, lados=176):
+def corpino(escote, zbajo, tirante=None, aire=.009, mete=False, filas=70, lados=176):
     """Corpiño con estructura, como un corsé con ballenas: anillos tensos alrededor del torso, que no copian la piel."""
     z = np.linspace(zbajo, V.cue - .070, filas); g = np.linspace(0, 2 * np.pi, lados, endpoint=False); H = [contorno(a, g, .009) for a in z]; R = np.array([h[0] for h in H]); C = np.array([h[1] for h in H])
     for _ in range(6): C[1:-1] = (C[:-2] + 2 * C[1:-1] + C[2:]) / 4
     F = R + aire
     for _ in range(26): F[1:-1] = (F[:-2] + 2 * F[1:-1] + F[2:]) / 4; F = (np.roll(F, 1, 1) + 2 * F + np.roll(F, -1, 1)) / 4; F = np.maximum(F, R + .004)
     for _ in range(3): F[1:-1] = (F[:-2] + 2 * F[1:-1] + F[2:]) / 4; F = (np.roll(F, 1, 1) + 2 * F + np.roll(F, -1, 1)) / 4
+    if mete: k = smoothstep(V.cint - .004, V.cint + .055, z)[:, None]; F = (R - .003) * (1 - k) + F * k      # el ruedo entra bajo la falda o el pantalón
     A = np.stack([C[:, :1] + np.cos(g) * F, C[:, 1:] + np.sin(g) * F, np.repeat(z[:, None], lados, 1)], 2); f, uv = [], []
     for i in range(filas - 1):
         for j in range(lados): k = (j + 1) % lados; f.append((i * lados + j, i * lados + k, (i + 1) * lados + k, (i + 1) * lados + j)); u0, u1 = g[j] * .15, (g[j] + 2 * np.pi / lados) * .15; uv.append(np.array([[u0, z[i]] * 2, [u1, z[i]] * 2, [u1, z[i + 1]] * 2, [u0, z[i + 1]] * 2]))
@@ -105,10 +106,11 @@ def coleccion(ctx):
     global V; V = ctx; con, unir, SAL, quiero = V.con, V.unir, V.SAL, V.quiero; ci, rod, tob, piso = V.cint + .070, V.rod, V.tob, .016; frente_izq = -np.pi / 2 + .62
     tela = lambda *ms: unir([con(m, "tela") for m in ms])
     if quiero("sirena"): SAL["sirena"] = tela(corpino(corazon, ci - .012), falda(ci, piso, lambda t: -.004 + .15 * smoothstep(.60, 1, t) ** 1.4, aire=.009, pliegue=lambda t: .020 * smoothstep(.60, 1, t), n=11, cola=.30, filas=76)); V.log("sirena")
+    if quiero("gala"): SAL["gala"] = tela(corpino(corazon, ci - .012, finos), falda(ci, piso, lambda t: .006 + .012 * smoothstep(.08, .3, t) + .125 * smoothstep(.12, 1, t), pliegue=lambda t: .018 * smoothstep(.08, .9, t), n=15, cola=.10, filas=76)); V.log("gala")
     if quiero("alfombra"): SAL["alfombra"] = tela(corpino(recto, ci - .012, al_hombro), falda(ci, piso, lambda t: .010 + .014 * smoothstep(.15, .4, t) + .075 * smoothstep(.25, 1, t), pliegue=lambda t: .012 * smoothstep(.10, .9, t), n=8, tajo=(frente_izq, .36, .95), cola=.20, filas=76), cinturon(ci, .030, .011)); V.log("alfombra")
     if quiero("baile"): SAL["baile"] = tela(corpino(recto, ci - .012, en_v), falda(ci, piso, lambda t: .012 + .34 * smoothstep(-.12, 1.05, t), pliegue=lambda t: .034 * smoothstep(0, .7, t), n=15, cola=.10, filas=70, lados=180, hebra=.34), cinturon(ci, .038, .012)); V.log("baile")
     if quiero("coctel"): SAL["coctel"] = tela(corpino(recto, ci - .012, finos), falda(ci, rod + .02, lambda t: .001, aire=.009, tajo=(np.pi / 2, .70, .34), filas=44), falda(ci + .002, V.cad + .02, lambda t: .012 + .055 * t, aire=.012, pliegue=lambda t: .010 * t, n=10, filas=18)); V.log("cóctel")
-    if quiero("corse"): SAL["corse"] = tela(corpino(corazon, V.cint - .060)); V.log("corsé")
+    if quiero("corse"): SAL["corse"] = tela(corpino(corazon, V.cint - .030, mete=True)); V.log("corsé")
     if quiero("tubo"): SAL["tubo"] = tela(falda(V.cint + .040, rod - .06, lambda t: .001, aire=.008, tajo=(np.pi / 2, .66, .42), filas=52)); V.log("falda tubo")
     if quiero("tapado"):
         T = V.trozos(V.pieza("blazer")); T = [q for q in T if q.co[:, 2].min() > tob + .3]; T.sort(key=lambda q: -len(q.co)); s = subdivide(V.uv_tela(T[0])); V.separar(s, .012)

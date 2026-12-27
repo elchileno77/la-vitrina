@@ -76,7 +76,9 @@ func _camarin(j: Node) -> void:
 					var persona: Node3D = j.escena.persona
 					ok(persona.aspecto[rasgo] == o[0], "se aplica %s %s" % [rasgo, o[0]])
 					var ver: Array = persona._mallas.keys().filter(func(n: String) -> bool: return persona._mallas[n].visible)
-					for inicio: String in ["pelo_", "ceja", "pestana", "zapato"]:
+					var ceja: Vector4 = persona._piel.get_shader_parameter("ceja")  # Van pintadas en la piel.
+					ok(ceja[persona.aspecto.cejas] > 0.5 and absf(ceja.x + ceja.y + ceja.z + ceja.w - ceja[persona.aspecto.cejas]) < 0.01, "una ceja a la vista")
+					for inicio: String in ["pelo_", "pestana", "zapato"]:
 						var espera := 0 if inicio == "pelo_" and persona.aspecto.pelo == Aspecto.SIN_PELO else 1
 						ok(ver.filter(func(n: String) -> bool: return n.begins_with(inicio)).size() == espera, "%d %s a la vista" % [espera, inicio])
 	_biblioteca(j)

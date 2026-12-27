@@ -17,8 +17,8 @@ def nube(n):
 a1, a2, _ = celdas(46, 1.25); surco = np.clip((a2 - a1) / .22, 0, 1)            # placas de piel separadas por surcos finos
 b1, b2, _ = celdas(84); fino = np.clip((b2 - b1) / .30, 0, 1)
 c1, _, cv = celdas(30); poro = 1 - np.exp(-(c1 / (.10 + .10 * cv)) ** 2) * (.35 + .65 * cv)      # poros sueltos, unos más abiertos
-h = .42 * surco + .18 * fino + .75 * poro + .22 * nube(12) + .12 * nube(40)
+h = .10 * surco + .04 * fino + .80 * poro + .30 * nube(12) + .20 * nube(40) + .10 * nube(90)      # con surcos marcados parecía vello
 gx = np.roll(h, -1, 1) - np.roll(h, 1, 1); gy = np.roll(h, -1, 0) - np.roll(h, 1, 0)
-hondo = np.clip(.45 * surco + .15 * fino + .40 * poro, 0, 1); brillo = np.clip(.30 + .45 * nube(16) + .25 * nube(48), 0, 1) * (.35 + .65 * hondo)
+hondo = np.clip(.10 * surco + .90 * poro, 0, 1); brillo = np.clip(.30 + .45 * nube(16) + .25 * nube(48), 0, 1) * (.35 + .65 * hondo)
 f = lambda v: (np.clip(v, 0, 1) * 255 + .5).astype(np.uint8)
 Image.fromarray(np.stack([f(.5 - gx * .9), f(.5 - gy * .9), f(hondo), f(brillo)], -1)).save(pathlib.Path(__file__).resolve().parents[1] / "assets/personas/poros.png")

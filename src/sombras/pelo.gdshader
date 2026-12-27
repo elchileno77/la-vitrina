@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode cull_disabled;
+render_mode cull_disabled, alpha_to_coverage;
 uniform sampler2D hebras : filter_linear_mipmap_anisotropic;
 uniform vec4 color : source_color = vec4(0.2, 0.1, 0.05, 1.0);
 uniform vec4 color2 : source_color = vec4(0.6, 0.4, 0.2, 1.0);
@@ -7,11 +7,13 @@ uniform int mechas = 0;        // 0 sin mechas, 1 balayage, 2 rayitos, 3 mechón
 uniform float largo = 0.4;     // Desde la coronilla hasta la punta, en metros.
 uniform float corte = 9.0;     // Alto desde el que se esconde, medido desde la coronilla.
 uniform float caida = 0.0;     // Inclinación del corte hacia la nuca.
+uniform vec2 vaiven = vec2(0.0);  // Cuánto se corren las puntas al caminar: de lado y hacia atrás, en metros.
 uniform bool suelto = false;   // Segunda capa: pelos sueltos apenas separados del peinado.
 
 varying vec3 hilo;    // Hacia dónde corre la hebra, en la vista.
 varying float corre;  // Cada mechón brilla un poco más arriba o más abajo.
 varying vec3 matiz;
+varying float hebra_luz;  // El brillo prende hebras, no parches.
 
 float azar(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 float ondula(vec2 p) {
@@ -20,6 +22,8 @@ float ondula(vec2 p) {
 }
 
 void vertex() {
+	float cuelga = smoothstep(0.22, 0.75, -UV2.x);
+	VERTEX.xz += vaiven * cuelga * (0.75 + 0.5 * ondula(UV * 6.0));
 	if (suelto) VERTEX += NORMAL * (0.0010 + 0.0030 * ondula(UV * 23.0));
 }
 
@@ -47,9 +51,10 @@ void fragment() {
 	float rel = gris ? 0.0 : texture(hebras, UV + paso).g - texture(hebras, UV - paso).g;
 	// Los mechones salen de la foto: tono de cerca contra tono de lejos.
 	float mechon = clamp((textureLod(hebras, UV, 3.0).r - textureLod(hebras, UV, 6.0).r) * 2.2, -0.5, 0.5);
-	n = normalize(n - lado * rel * 0.80 + lado * mechon * 0.60);
+	n = normalize(n - lado * rel * 1.00 + lado * mechon * 0.40);
 	NORMAL = n;
-	corre = mechon * 0.40 + (detalle - 0.5) * 0.34;
+	corre = mechon * 0.16 + (detalle - 0.5) * 0.46;
+	hebra_luz = gris ? 0.6 : smoothstep(0.30, 0.78, detalle) * mix(0.55, 1.25, clamp(0.5 + mechon * 1.6, 0.0, 1.0)) * mix(0.35, 1.0, COLOR.r);
 	float hebra = 0.5 + 0.5 * sin(UV.x * 97.0 + sin(UV.x * 41.0) * 3.0);
 	float bajo = clamp(-UV2.x / max(largo, 0.05), 0.0, 1.0);
 	float m = 0.0;
@@ -58,10 +63,12 @@ void fragment() {
 	else if (mechas == 3) m = (1.0 - smoothstep(-0.055, -0.030, atras)) * smoothstep(0.02, 0.10, -UV2.x);
 	vec3 tinte = mix(color.rgb, color2.rgb, m);
 	// La raíz es más oscura, la punta más clara y cada mechón tiene su propio tono.
-	tinte *= mix(0.74, 1.10, smoothstep(0.0, 0.55, bajo)) * (1.0 + mechon * 0.55);
+	tinte *= mix(0.62, 1.16, smoothstep(0.0, 0.60, bajo)) * (1.0 + mechon * 0.62);
 	tinte = max(tinte, vec3(0.020, 0.016, 0.014));  // Ni el pelo más negro es un hoyo.
 	vec3 c = tinte * 1.12 * mix(0.35, mix(1.8, 1.02, smoothstep(0.05, 0.55, dot(tinte, vec3(0.3, 0.59, 0.11)))), h.r);
-	c *= mix(0.62, 1.38, detalle);
+	c *= mix(0.58, 1.46, detalle);
+	// Entre mechón y mechón se ve el fondo.
+	c *= mix(0.76, 1.0, smoothstep(-0.28, 0.02, mechon));
 	ALBEDO = c * mix(0.42, 1.0, COLOR.r);
 	matiz = tinte;
 	AO = COLOR.r;
@@ -71,6 +78,9 @@ void fragment() {
 	if (suelto) {
 		// Solo quedan unas pocas hebras, cortadas a distinto largo.
 		corta *= smoothstep(0.66, 0.76, detalle) * step(0.42, ondula(UV * 17.0));
+		// De lejos un pelo suelto se vuelve una fila de puntos: ahí no se dibuja.
+		vec2 grano = fwidth(UV) * vec2(textureSize(hebras, 0));
+		corta *= 1.0 - smoothstep(1.3, 2.0, max(grano.x, grano.y));
 	} else {
 		// La punta no termina en línea recta.
 		corta -= smoothstep(0.80, 1.0, bajo) * 0.55 * ondula(vec2(UV.x * 160.0, 1.0));
@@ -88,7 +98,7 @@ void light() {
 	vec3 h = normalize(LIGHT + VIEW);
 	float s1 = dot(normalize(hilo + NORMAL * (corre + 0.06)), h);
 	float s2 = dot(normalize(hilo + NORMAL * (corre - 0.14)), h);
-	float b1 = pow(max(1.0 - s1 * s1, 0.0), 90.0);
+	float b1 = pow(max(1.0 - s1 * s1, 0.0), 70.0);
 	float b2 = pow(max(1.0 - s2 * s2, 0.0), 18.0);
-	SPECULAR_LIGHT += (vec3(0.075) * b1 + (matiz * 0.26 + 0.006) * b2) * clamp(nl * 1.6 + 0.2, 0.0, 1.0) * ATTENUATION * LIGHT_COLOR / PI;
+	SPECULAR_LIGHT += (mix(vec3(0.05), matiz * 0.5 + 0.03, 0.55) * b1 * 2.1 + (matiz * 0.55 + 0.008) * b2) * hebra_luz * clamp(nl * 1.6 + 0.2, 0.0, 1.0) * ATTENUATION * LIGHT_COLOR / PI;
 }
