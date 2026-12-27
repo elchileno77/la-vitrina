@@ -113,7 +113,7 @@ void fragment() {
 	vec4 p1 = texture(poros, UV * 15.0);
 	vec4 p2 = texture(poros, UV.yx * 9.3 + 0.37);
 	float zona = mix(1.0, 0.65, q0.b);
-	vec2 g = ((p1.rg - 0.5) + (p2.gr - 0.5) * 0.7) * mix(zona, 0.35, q.r) * mix(1.0, 0.85, w_cara);
+	vec2 g = ((p1.rg - 0.5) + (p2.gr - 0.5) * 0.7) * mix(zona, 0.35, q.r) * mix(0.42, 0.85, w_cara);
 	vec3 px = dFdx(VERTEX); vec3 py = dFdy(VERTEX); vec2 ux = dFdx(UV); vec2 uy = dFdy(UV);
 	vec3 a = cross(py, n); vec3 b2 = cross(n, px);
 	vec3 t = a * ux.x + b2 * uy.x; vec3 bt = a * ux.y + b2 * uy.y;

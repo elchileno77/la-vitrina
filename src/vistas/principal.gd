@@ -209,6 +209,7 @@ func _guardar_aspecto(a: Dictionary) -> void:
 func _pintar_camarin() -> void:
 	_cambiar(Estado.CAMARIN)
 	escena.camarin(3 if _entero else CAMARIN[_pestana][1])
+	_botones_lupa(330)
 	var arriba := _bloque(0.0, 0.0, 30, 190)
 	var abierto := Progreso.personaje(Progreso.abiertos[_modelo])
 	arriba.add_child(UI.texto("Camarín" if abierto.is_empty() else abierto.nombre, 48, UI.CREMA, 16))
@@ -516,6 +517,55 @@ func _manejar(e: InputEvent) -> void:
 		escena.acercar(0.92 if e.button_index == MOUSE_BUTTON_WHEEL_UP else 1.087)
 
 
+## Vistiéndola: dos dedos o la rueda acercan justo ahí, y dos dedos (o el botón derecho) corren el cuadro.
+func _ampliar_con(e: InputEvent) -> bool:
+	var pantalla := get_viewport().get_visible_rect().size
+	if e is InputEventScreenTouch:
+		if e.pressed:
+			if e.index == 0:
+				_dedos.clear()  # Un dedo soltado sobre un botón no avisa: se parte de nuevo.
+			_dedos[e.index] = e.position
+		else:
+			_dedos.erase(e.index)
+		return _dedos.size() > 1
+	if e is InputEventScreenDrag:
+		var mueve := _dedos.size() == 2 and _dedos.has(e.index)
+		if mueve:
+			var otro: Vector2 = _dedos[_dedos.keys().filter(func(i: int) -> bool: return i != e.index)[0]]
+			var antes: Vector2 = _dedos[e.index]
+			escena.correr_lupa((e.position - antes) * 0.5 / pantalla)
+			escena.ampliar(maxf(otro.distance_to(e.position), 20.0) / maxf(otro.distance_to(antes), 20.0), (otro + e.position) * 0.5 / pantalla)
+		_dedos[e.index] = e.position
+		return mueve
+	if e is InputEventMouseMotion and e.button_mask & (MOUSE_BUTTON_MASK_RIGHT | MOUSE_BUTTON_MASK_MIDDLE):
+		escena.correr_lupa(e.relative / pantalla)
+		return true
+	if e is InputEventMouseButton and e.pressed:
+		if e.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+			escena.ampliar(1.13 if e.button_index == MOUSE_BUTTON_WHEEL_UP else 1.0 / 1.13, e.position / pantalla)
+			return true
+		if e.double_click and e.button_index == MOUSE_BUTTON_LEFT:
+			# Doble toque: se acerca ahí, o vuelve a verla entera.
+			if escena.lupa > 1.4:
+				escena.soltar_lupa()
+			else:
+				escena.ampliar(3.0, e.position / pantalla)
+			return true
+	return false
+
+
+## Botones + y − al borde, para quien no use dos dedos.
+func _botones_lupa(y: float) -> void:
+	var fila := UI.fila(10, true)
+	for q: Array in [["+", 1.5], ["−", 1.0 / 1.5]]:
+		fila.add_child(_ancho(UI.boton_fino(q[0], false, func() -> void: escena.ampliar(q[1], Vector2(0.5, 0.33)), 38), 76, 76))
+	_esquina(fila, 0.0, y, 76, 162)
+	fila.anchor_left = 0.0
+	fila.anchor_right = 0.0
+	fila.offset_left = 24
+	fila.offset_right = 100
+
+
 func _tomar_camara() -> void:
 	if escena.libre:
 		return
@@ -542,7 +592,9 @@ func _unhandled_input(e: InputEvent) -> void:
 	if estado == Estado.DESFILE:
 		_manejar(e)
 		return
-	if estado in [Estado.CAMARIN, Estado.TALLER, Estado.GUARDAR] and e is InputEventMouseMotion and e.button_mask & MOUSE_BUTTON_MASK_LEFT:
+	if estado in [Estado.CAMARIN, Estado.TALLER, Estado.GUARDAR] and _ampliar_con(e):
+		return
+	if estado in [Estado.CAMARIN, Estado.TALLER, Estado.GUARDAR] and _dedos.size() < 2 and e is InputEventMouseMotion and e.button_mask & MOUSE_BUTTON_MASK_LEFT:
 		if _vuelta:
 			_vuelta.kill()
 		escena.persona.rotation.y += e.relative.x * 0.009
@@ -649,6 +701,7 @@ func _primera_libre() -> int:
 func _pintar_taller() -> void:
 	_cambiar(Estado.TALLER)
 	_marcador()
+	_botones_lupa(300)
 	var c := _panel(1.0, -572, -14)
 	if partida.completa():
 		escena.persona.pose = Persona.Pose.POSAR
@@ -952,6 +1005,7 @@ func corregir() -> void:
 
 func _cambiar(e: Estado) -> void:
 	estado = e
+	_dedos.clear()
 	if _desfile:
 		_desfile.kill()
 		_desfile = null

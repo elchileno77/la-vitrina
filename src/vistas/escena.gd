@@ -352,6 +352,56 @@ func camarin(zona: int) -> void:
 			encuadrar(Vector3(0.3, y - 0.78, 4.3), Vector3(0, y - 0.90, 0))
 
 
+## Lupa para vestirla: agranda la zona que el jugador elija sin mover la cámara de su lugar.
+var lupa := 1.0
+var _corrido := Vector2.ZERO  ## Cuánto se corre el encuadre, en metros sobre el plano de la modelo.
+var _lupa_va := 1.0
+var _corrido_va := Vector2.ZERO
+
+
+func _media_altura(aumento: float) -> float:
+	return camara.position.distance_to(Vector3(0, camara.position.y, 0)) * tan(deg_to_rad(_lente * 0.5)) / aumento
+
+
+## Acerca `k` veces dejando quieto el punto `donde` de la pantalla (de 0 a 1).
+func ampliar(k: float, donde: Vector2) -> void:
+	var antes := _media_altura(_lupa_va)
+	_lupa_va = clampf(_lupa_va * k, 1.0, 9.0)
+	_correr((antes - _media_altura(_lupa_va)) * _en_plano(donde - Vector2(0.5, 0.5)))
+
+
+## Corre el encuadre: `cuanto` es la fracción de pantalla que se movieron los dedos.
+func correr_lupa(cuanto: Vector2) -> void:
+	_correr(-_media_altura(_lupa_va) * _en_plano(cuanto))
+
+
+func _en_plano(p: Vector2) -> Vector2:
+	var t := get_viewport().get_visible_rect().size
+	return Vector2(p.x * t.x / maxf(t.y, 1.0), -p.y) * 2.0
+
+
+func _correr(d: Vector2) -> void:
+	var libre_y := _media_altura(1.0) - _media_altura(_lupa_va)
+	var t := get_viewport().get_visible_rect().size
+	# De lado llega hasta las manos: más allá solo hay fondo y se pierde a la modelo.
+	var libre_x := minf(libre_y * t.x / maxf(t.y, 1.0), 0.34)
+	_corrido_va = (_corrido_va + d).clamp(-Vector2(libre_x, libre_y), Vector2(libre_x, libre_y))
+
+
+func soltar_lupa() -> void:
+	_lupa_va = 1.0
+	_corrido_va = Vector2.ZERO
+
+
+func _mirar_con_lupa(delta: float) -> void:
+	var k := 1.0 - exp(-14.0 * delta)
+	lupa = lerpf(lupa, _lupa_va, k)
+	_corrido = _corrido.lerp(_corrido_va, k)
+	camara.fov = rad_to_deg(2.0 * atan(tan(deg_to_rad(_fov * 0.5)) / lupa))
+	camara.h_offset = _corrido.x
+	camara.v_offset = _corrido.y
+
+
 ## Cámara en manos del jugador: da la vuelta completa alrededor de la modelo y la sigue mientras camina.
 var libre := false
 var _rumbo := 0.0    ## Hacia dónde está la cámara; 0 = de frente.
@@ -364,6 +414,11 @@ func tomar_camara() -> void:
 	if libre:
 		return
 	libre = true
+	soltar_lupa()
+	lupa = 1.0
+	_corrido = Vector2.ZERO
+	camara.h_offset = 0.0
+	camara.v_offset = 0.0
 	_alrededor(true)
 	# Parte de donde está la cámara, para que no salte.
 	var d := camara.position - persona.position
@@ -439,12 +494,16 @@ func _orbitar(delta: float) -> void:
 func encuadrar(lugar: Vector3, mira: Vector3, ya := false, lente := 35.0) -> void:
 	if libre:
 		return
+	# Un encuadre nuevo parte sin lupa; repetir el mismo, como al cambiar de prenda, la conserva.
+	if not (lugar.is_equal_approx(_lugar) and mira.is_equal_approx(_mira)):
+		soltar_lupa()
 	_lente = lente
 	_lugar = lugar
 	_mira = mira
 	if ya:
 		# Sin esto la cámara sigue mirando a la pantalla anterior y corta la cabeza.
 		_mira_actual = mira
+		_fov = lente
 		camara.fov = lente
 		camara.position = lugar
 		camara.look_at_from_position(lugar, mira)
@@ -467,9 +526,12 @@ func flash() -> void:
 
 var _destello := OmniLight3D.new()
 var _disparos := 0
+var _fov := 35.0  ## Apertura sin lupa.
 var _mira_actual := Vector3(0, 0.4, 0)
 func _process(delta: float) -> void:
 	_mover(delta)
+	if not libre:
+		_mirar_con_lupa(delta)
 	_reflejar()
 
 
@@ -481,7 +543,7 @@ func _mover(delta: float) -> void:
 	var k := 1.0 - exp(-3.2 * delta)
 	_mira_actual = _mira_actual.lerp(_mira, k)
 	camara.position = camara.position.lerp(_lugar, k)
-	camara.fov = lerpf(camara.fov, _lente, 1.0 - exp(-5.0 * delta))
+	_fov = lerpf(_fov, _lente, 1.0 - exp(-5.0 * delta))
 	if not camara.position.is_equal_approx(_mira_actual):
 		camara.look_at(_mira_actual)
 	if persona:

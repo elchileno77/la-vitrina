@@ -126,11 +126,13 @@ func arreglar(como: Dictionary) -> void:
 	_piel.set_shader_parameter("acabado", 0.5 * aspecto.acabado)
 	_piel.set_shader_parameter("sombra", Aspecto.color("sombra", aspecto.sombra))
 	_piel.set_shader_parameter("rubor", Aspecto.color("rubor", aspecto.rubor))
-	_piel.set_shader_parameter("unas", Aspecto.color("unas", aspecto.unas))
+	var esmalte: Color = Aspecto.color("unas", aspecto.unas)
+	var piel_dedo: Vector3 = TONO_CARA[aspecto.piel]
+	_esmalte.albedo_color = esmalte if esmalte.a > 0.0 else Color(piel_dedo.x, piel_dedo.y, piel_dedo.z).lerp(Color("#f3c4bb"), 0.45)
 	_piel.set_shader_parameter("delineado", 0.9 * aspecto.delineado)
 	var tinte: Color = Aspecto.color("color_pelo", aspecto.color_pelo)
 	_piel.set_shader_parameter("cabello", Color(tinte.darkened(0.25), 0.0 if aspecto.pelo in ["pixie", "chasquilla", "asimetrico"] else 0.75))  # Con flequillo la frente no lleva pelitos.
-	for k: String in ["piel", "poros", "claridad", "tono", "base_cara", "maquillaje", "detalle", "unas"]:
+	for k: String in ["piel", "poros", "claridad", "tono", "base_cara", "maquillaje", "detalle"]:
 		_piel_pierna.set_shader_parameter(k, _piel.get_shader_parameter(k))
 		_piel_brazo.set_shader_parameter(k, _piel.get_shader_parameter(k))
 	if aspecto.pelo == "afro" and _rulos.is_empty():
@@ -544,6 +546,7 @@ func _cargar() -> void:
 		if String(m.name).begins_with("aros"):
 			_calzar_aros(m)
 		_vestir_malla(String(m.name), m)
+	_mallas.unas = _poner_unas(_mallas.manos)
 	for i in _esq.get_bone_count():
 		_hueso[_esq.get_bone_name(i)] = i
 		var h := _esq.get_bone_name(i)
@@ -575,7 +578,7 @@ func _relajar_manos() -> void:
 		var palma := (_reposo(l + "HandIndex1").origin - mano).cross(_reposo(l + "HandPinky1").origin - mano).normalized()
 		palma *= signf((_reposo(l + "HandThumb3").origin - mano).dot(palma))
 		var medio := (_reposo(l + "HandMiddle2").origin - _reposo(l + "HandMiddle1").origin).normalized()
-		var curva := {Index = [0.12, 0.26, 0.16], Middle = [0.22, 0.34, 0.20], Ring = [0.30, 0.40, 0.24], Pinky = [0.34, 0.42, 0.26], Thumb = [0.10, 0.12, 0.16]}
+		var curva := {Index = [-0.10, -0.02, -0.12], Middle = [-0.03, 0.04, -0.10], Ring = [0.03, 0.08, -0.08], Pinky = [0.04, 0.08, -0.08], Thumb = [0.06, 0.06, 0.02]}
 		for d: String in curva:
 			var eje := (_reposo(l + "Hand%s2" % d).origin - _reposo(l + "Hand%s1" % d).origin).normalized()
 			var juntar := eje.signed_angle_to(medio, palma) * (0.38 if d == "Thumb" else 0.85)
@@ -697,8 +700,8 @@ func tela(prenda: String, id: String, genero: int) -> ShaderMaterial:
 		m.set_shader_parameter("trama", load("res://assets/telas/%s_n.png" % id))
 		m.set_shader_parameter("repeticion", 7.0 if id == "encaje" else 4.0)
 		m.set_shader_parameter("rugosidad", {"seda": 0.32, "lentejuelas": 0.26, "saten": 0.44, "terciopelo": 0.95, "encaje": 0.7}.get(id, 0.88))
-		m.set_shader_parameter("metal", 0.35 if id == "lentejuelas" else 0.0)
-		m.set_shader_parameter("chispa", 1.2 if id == "lentejuelas" else 0.0)
+		m.set_shader_parameter("lentejuelas", id == "lentejuelas")
+		m.set_shader_parameter("abriga", prenda == "capa")
 		m.set_shader_parameter("brillo_borde", {"seda": 0.9, "lana": 0.7, "saten": 0.35, "terciopelo": 1.1}.get(id, 0.25))
 		var base := DIR + "%s_%s" % [COSTURAS.get(prenda, prenda), Aspecto.GENEROS[genero]]
 		for par: Array in [["costura", "_s.png"], ["relieve", "_n.png"]]:
@@ -735,7 +738,8 @@ func _mostrar() -> void:
 	# El cuerpo va siempre entero: bajo la ropa se adelgaza, no se borra.
 	var ver := ["cabeza", "malla", "brazos", "piernas", "ojos", "pestana%d" % aspecto.pestanas, "zapato%d" % aspecto.zapatos]
 	ver.append_array(puesto)
-	ver.append("guantes" if aspecto.guantes else "manos")
+	ver.append_array(["guantes"] if aspecto.guantes else ["manos", "unas"])
+	_medir_ancho()
 	if puesto[1] == "":
 		ver.append("malla_pierna")
 	if aspecto.zapatos == 1:
@@ -940,6 +944,7 @@ func _animar(delta: float) -> void:
 		g[l + "Arm"] += Vector3(0, lado * 0.16, 0)
 		g[l + "ForeArm"] += Vector3(0, lado * 0.05, 0)
 		g[l + "Hand"] += Vector3(0, lado * 0.20, 0)
+	_abrir_brazos(g)
 	for h: String in g:
 		g[h] = Quaternion.from_euler(g[h])
 	for l: String in ["Left", "Right"]:
@@ -968,6 +973,83 @@ func _animar(delta: float) -> void:
 	_volar(pies)
 
 
+var _esmalte := StandardMaterial3D.new()
+var _ancho_ropa := 0.19  ## Medio ancho de la ropa a la altura de las manos.
+var _abre := {Left = 0.0, Right = 0.0}
+static var _anchos := {}
+
+
+## Medio ancho de lo que lleva puesto donde cuelgan las manos. Las mangas no cuentan.
+func _medir_ancho() -> void:
+	_ancho_ropa = 0.0
+	var alto := _reposo("Hips").origin.y
+	for n: String in puesto + ["piernas"]:
+		if n == "" or n == "capa":
+			continue
+		if not _anchos.has(n):
+			var m: MeshInstance3D = _mallas[n]
+			var mayor := 0.0
+			for s in m.mesh.get_surface_count():
+				var a: Array = m.mesh.surface_get_arrays(s)
+				var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+				var hs: PackedInt32Array = a[Mesh.ARRAY_BONES]
+				var ws: PackedFloat32Array = a[Mesh.ARRAY_WEIGHTS]
+				var c := hs.size() / v.size()
+				for i in v.size():
+					if v[i].y > alto - 0.22 and v[i].y < alto + 0.02 and absf(v[i].x) > mayor:
+						var manga := 0.0
+						for k in c:
+							var h := _nombre_hueso(m, hs[i * c + k])
+							if h.contains("Arm") or h.contains("Hand"):
+								manga += ws[i * c + k]
+						if manga < 0.2:
+							mayor = absf(v[i].x)
+			_anchos[n] = mayor
+		_ancho_ropa = maxf(_ancho_ropa, _anchos[n])
+
+
+func _nombre_hueso(m: MeshInstance3D, i: int) -> String:
+	var h := String(m.skin.get_bind_name(i))
+	return h if h != "" else _esq.get_bone_name(m.skin.get_bind_bone(i))
+
+
+## Abre los brazos que cuelgan lo justo para que los dedos rocen la ropa sin meterse en ella.
+func _abrir_brazos(g: Dictionary) -> void:
+	var cadera := _esq.get_bone_global_pose(_hueso.Hips).origin.x
+	for l: String in ["Left", "Right"]:
+		var signo := 1.0 if l == "Left" else -1.0
+		var cuelga: bool = absf(g[l + "Arm"].z) < 0.2 and absf(g[l + "ForeArm"].z) < 0.2 and pose != Pose.CELEBRAR
+		if cuelga:
+			var dentro := 9.0
+			for d: String in ["Thumb3", "Index3", "Middle3", "Ring3"]:
+				dentro = minf(dentro, (_esq.get_bone_global_pose(_hueso[l + "Hand" + d]).origin.x - cadera) * signo)
+			var falta := (_ancho_ropa + 0.012 - dentro) / 0.58
+			# Se abre rápido y se cierra lento: así no tirita al caminar.
+			_abre[l] = clampf(_abre[l] + (falta if falta > 0.0 else falta * 0.12), 0.0, 0.44)
+		else:
+			_abre[l] = 0.0
+		# El hombro abre y el antebrazo cae un poco de vuelta: el brazo queda relajado, no como aspa.
+		g[l + "Arm"].z += signo * _abre[l] * 1.12
+		g[l + "ForeArm"].z -= signo * _abre[l] * 0.22
+
+
+## Uñas de verdad, una lámina curva sobre cada dedo.
+func _poner_unas(manos: MeshInstance3D) -> MeshInstance3D:
+	_esmalte.roughness = 0.16
+	_esmalte.metallic_specular = 0.7
+	_esmalte.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var m := MeshInstance3D.new()
+	m.name = "unas"
+	m.mesh = load(DIR + "unas.res") if ResourceLoader.exists(DIR + "unas.res") else null  # La hace tools/unas.gd.
+	m.skin = manos.skin
+	m.skeleton = manos.skeleton
+	m.extra_cull_margin = 1.0
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	m.material_override = _esmalte
+	manos.get_parent().add_child(m)
+	return m
+
+
 ## Un ciclo de caminata. Los ángulos parten de tablas de marcha humana; de la pasarela actual toma los pies
 ## casi en línea, los brazos quietos y la mirada fija. Devuelve cuánto se corre la cadera.
 func _marcha(g: Dictionary, pies: Dictionary) -> Vector3:
@@ -993,7 +1075,7 @@ func _marcha(g: Dictionary, pies: Dictionary) -> Vector3:
 		var rodeo := 0.0 if c <= APOYO else sin(PI * (c - APOYO) / (1.0 - APOYO))
 		pies[l] = [Vector3(signo * (0.022 + 0.035 * rodeo), alto, z * largo), _inclinacion(c) * largo, 0.10, dedos]
 		# El brazo cuelga y se mece desde el hombro, más hacia atrás que hacia adelante. Codo y mano llegan después.
-		var brazo := lerpf(0.55, 1.0, largo) * viva
+		var brazo := lerpf(0.55, 1.0, largo) * viva * (0.55 if "capa" in puesto else 1.0)  # Bajo una capa los brazos se mecen poco.
 		g[l + "Arm"] = Vector3(0.12 + 0.24 * cos(TAU * (c - 0.02)) * brazo, 0, signo * 0.095)
 		g[l + "ForeArm"] = Vector3(_codo[l] - 0.17 + 0.13 * cos(TAU * (c - 0.11)) * brazo, 0, 0)
 		g[l + "Hand"] = Vector3(0.12 * cos(TAU * (c - 0.20)) * brazo, 0, 0)
@@ -1080,7 +1162,16 @@ func _volar(pies: Dictionary) -> void:
 			if n == "capa":
 				(_mallas[n] as MeshInstance3D).get_surface_override_material(0).set_shader_parameter("holgura", 0.0 if _faldon().is_empty() else 0.10)
 				z = [minf(z[0], z[1]) * 0.35, minf(z[0], z[1]) * 0.35]
-			(_telas["%s/%s/%d" % [n, _tela_puesta[puesto.find(n)], aspecto.genero]] as ShaderMaterial).set_shader_parameter("vuelo", Vector2(z[0], z[1]))
+			var tinta: ShaderMaterial = _telas["%s/%s/%d" % [n, _tela_puesta[puesto.find(n)], aspecto.genero]]
+			tinta.set_shader_parameter("vuelo", Vector2(z[0], z[1]))
+			if n == "capa":
+				var puntos := PackedVector3Array()
+				for l: String in ["Left", "Right"]:
+					var mano := _esq.get_bone_global_pose(_hueso[l + "Hand"]).origin
+					var nudillo := _esq.get_bone_global_pose(_hueso[l + "HandMiddle1"]).origin
+					puntos.append_array([_esq.get_bone_global_pose(_hueso[l + "Arm"]).origin, _esq.get_bone_global_pose(_hueso[l + "ForeArm"]).origin, nudillo + (nudillo - mano) * 0.9])
+				tinta.set_shader_parameter("brazos", puntos)
+				tinta.set_shader_parameter("eje", _esq.get_bone_global_pose(_hueso.Spine2).origin.z)
 
 
 ## Alto de los ojos, para encuadrar la cara.
