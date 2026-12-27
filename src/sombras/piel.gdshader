@@ -1,4 +1,5 @@
 shader_type spatial;
+render_mode cull_disabled;  // Si algo queda abierto se ve piel por dentro, nunca el otro lado.
 // La luz se calcula abajo, en light(): se cuela por la piel y brilla en dos capas.
 uniform sampler2D piel : source_color, filter_linear_mipmap_anisotropic;
 uniform sampler2D maquillaje;  // R labios, G sombra de ojos, B rubor
@@ -23,7 +24,9 @@ uniform float pecas = 0.0;
 uniform float con_rostro = 1.0;
 uniform vec4 cabello : source_color = vec4(0.05, 0.03, 0.02, 1.0);
 
-uniform float tope = 9.0;  // Más arriba de esta altura no se dibuja.
+uniform float tope = 9.0;    // Más arriba de esta altura va bajo la ropa: se adelgaza un poco en vez de borrarse.
+uniform float atras = 0.0;
+uniform float hunde = 0.0;   // Cuánto se adelgaza, en metros.
 varying float altura;
 uniform float parpadeo = 0.0;  // 1 = ojos cerrados. CUSTOM0 trae cuánto baja cada punto del párpado.
 uniform vec4 giro = vec4(0.0, 0.0, 0.0, 1.0);  // Giro de la cabeza.
@@ -33,12 +36,18 @@ varying float boca;
 
 void vertex() {
 	altura = VERTEX.y;
+	VERTEX -= NORMAL * hunde * smoothstep(tope - 0.02, tope + 0.05, altura);
 	cielo = (MODELVIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz;
 	if (parpadeo > 0.0) {
 		vec3 d = CUSTOM0.xyz;
 		d += 2.0 * cross(giro.xyz, cross(giro.xyz, d) + giro.w * d);
 		VERTEX += d * parpadeo;
 	}
+	// Un paso atrás solo en profundidad: la falda siempre tapa lo que lleva debajo.
+	vec4 v = MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
+	POSITION = PROJECTION_MATRIX * v;
+	vec4 lejos = PROJECTION_MATRIX * vec4(v.xyz + normalize(v.xyz) * atras * smoothstep(tope - 0.06, tope + 0.02, altura), 1.0);
+	POSITION.z = lejos.z / lejos.w * POSITION.w;
 }
 
 float azar(vec2 p) {
@@ -55,7 +64,6 @@ float ruido(vec2 p) {
 }
 
 void fragment() {
-	if (altura > tope) discard;
 	vec3 c = texture(piel, UV).rgb;
 	// La cara lleva su propia pintura: tono parejo y rasgos dibujados. De la foto quedan solo las pecas.
 	vec2 ur = (UV - vec2(0.745, 0.385)) / 0.24;
@@ -94,8 +102,13 @@ void fragment() {
 	c = mix(c, vec3(0.012, 0.008, 0.010), clamp(d.g * 1.2, 0.0, 1.0) * delineado);
 	c = mix(c, unas.rgb, smoothstep(0.3, 0.6, d.r) * unas.a);
 	c = mix(c, cabello.rgb * 0.8, d.b * cabello.a);
+	// Junto al pelo: sombra suave y pelitos de la raíz, para que no parezca peluca.
+	float raiz = COLOR.g * float(en);
+	c *= mix(vec3(1.0), vec3(0.62, 0.48, 0.43), smoothstep(0.12, 0.70, raiz) * 0.50);
+	float pelito = smoothstep(0.55, 0.85, ruido(vec2(ur.y * 420.0 + ruido(ur * 40.0) * 5.0, ur.x * 26.0)));
+	c = mix(c, cabello.rgb * 0.7, float(en) * pelito * smoothstep(0.30, 0.75, raiz) * 0.32 * cabello.a);
 	float s = COLOR.r;
-	vec3 n = normalize(NORMAL);
+	vec3 n = normalize(FRONT_FACING ? NORMAL : -NORMAL);
 	// Microrrelieve a escala real. Se cruza consigo mismo en otro tamaño para que no se note que se repite.
 	vec4 p1 = texture(poros, UV * 15.0);
 	vec4 p2 = texture(poros, UV.yx * 9.3 + 0.37);

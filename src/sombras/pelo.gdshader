@@ -22,6 +22,11 @@ float ondula(vec2 p) {
 }
 
 void vertex() {
+	// La línea del pelo baja un poco sobre la frente, que venía muy despejada.
+	float atras = 1.0 - UV2.y;
+	float frente = (1.0 - smoothstep(-0.06, -0.01, atras)) * (1.0 - smoothstep(-0.05, -0.015, UV2.x)) * smoothstep(-0.17, -0.11, UV2.x);
+	VERTEX.y -= 0.007 * frente;
+	VERTEX += NORMAL * 0.0035 * frente;
 	float cuelga = smoothstep(0.22, 0.75, -UV2.x);
 	VERTEX.xz += vaiven * cuelga * (0.75 + 0.5 * ondula(UV * 6.0));
 	if (suelto) VERTEX += NORMAL * (0.0010 + 0.0030 * ondula(UV * 23.0));

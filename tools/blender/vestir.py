@@ -277,7 +277,7 @@ def persona():
     # Base opaca: torso siempre puesto; las piernas cortas solo se ven cuando todavía no hay prenda de abajo.
     s = B.suit; cs = face_mean(s, s.co); bs = face_mean(s, s.w[:, ARM].sum(1)[:, None])[:, 0]; hondo = .0075
     for nombre, z0, z1 in (("malla", cad - .10, cue - .122), ("malla_pierna", cad - .21, cad - .03)):
-        m = subdivide(s.keep((bs < .85) & (cs[:, 2] > z0 - .05) & (cs[:, 2] < z1 + .05))); m = clip(clip(m, (0, 0, z0), (0, 0, 1)), (0, 0, z1), (0, 0, -1)); hx = at("LeftArm")[0] + .004; m = clip(clip(m, (hx, 0, 0), (-1, 0, 0)), (-hx, 0, 0), (1, 0, 0)) if nombre == "malla" else m; q, nn, _, _ = SUP.nearest(m.co); d = dist_to(m.co, np.concatenate([m.co[l] for l in m.boundary_loops()]))
+        m = subdivide(s.keep((bs < .85) & (cs[:, 2] > z0 - .05) & (cs[:, 2] < z1 + .05))); m = clip(clip(m, (0, 0, z0), (0, 0, 1)), (0, 0, z1), (0, 0, -1)); hx, _, hz = at("LeftArm"); hx += .004; m = clip(clip(m, (hx, 0, hz), (-1, 0, -.24)), (-hx, 0, hz), (1, 0, -.24)) if nombre == "malla" else m; q, nn, _, _ = SUP.nearest(m.co); d = dist_to(m.co, np.concatenate([m.co[l] for l in m.boundary_loops()]))
         m.co = q + nn * (.0016 - hondo * smoothstep(.015, .05, d))[:, None]; hondo = 0
         if nombre == "malla_pierna": m.co = m.co + nn * .0014
         m = rim(m, .008, .001); m.mat = "malla"; SAL[nombre] = unir([m])

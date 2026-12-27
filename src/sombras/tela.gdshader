@@ -15,12 +15,19 @@ uniform float chispa = 0.0;
 uniform vec2 vuelo = vec2(0.0);  // Cuánto se corre cada pierna, para el ruedo de la falda y la capa.
 uniform float holgura = 0.0;     // La capa sobre un vestido entero cae por fuera de la falda.
 
+uniform float delante = 0.0;
+
 void vertex() {
 	float cae = holgura * (1.0 - smoothstep(0.85, 1.32, VERTEX.y));
 	VERTEX.z -= cae * (1.0 - smoothstep(-0.04, 0.08, VERTEX.z));
 	VERTEX.x += cae * 0.6 * clamp(VERTEX.x / 0.12, -1.0, 1.0);
 	float w = clamp((0.95 - VERTEX.y) / 0.85, 0.0, 1.0);
 	VERTEX.z += mix(vuelo.y, vuelo.x, smoothstep(-0.13, 0.13, VERTEX.x)) * w * 0.8;
+	// La capa va por encima de lo que lleva justo detrás, solo en profundidad y por su lado de afuera.
+	vec4 v = MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
+	POSITION = PROJECTION_MATRIX * v;
+	vec4 cerca = PROJECTION_MATRIX * vec4(v.xyz - normalize(v.xyz) * delante * smoothstep(0.0, 0.3, dot(normalize(MODELVIEW_NORMAL_MATRIX * NORMAL), -normalize(v.xyz))), 1.0);
+	POSITION.z = cerca.z / cerca.w * POSITION.w;
 }
 
 vec3 inclinar(vec3 n, vec3 p, vec2 uv, vec3 m) {

@@ -65,8 +65,8 @@ if __name__ == "__main__":
     def tinta(m, col): s[:] = s * (1 + m[..., None] * (np.array(col) - 1))
     # --- Piel limpia con luz de maquillaje: puente, pómulo y frente claros; contorno bajo el pómulo, sienes y mandíbula.
     nz, by = punta[2], B[1]
-    tinta(bulto(A, (0, O[1] - 2, nz - 10), (4.5, 26, 40)), (1.10, 1.09, 1.08)); tinta(bulto(A, (0, punta[1] + 2, nz), (5, 5, 14)), (1.09, 1.06, 1.05))
-    tinta(bulto(A, (9.5, O[1] - 14, nz - 14), (4, 20, 14)), (.88, .84, .82)); tinta(bulto(A, (10, punta[1] - 2, nz - 14), (3.0, 7, 8)), (.84, .76, .73))
+    tinta(bulto(A, (0, O[1] - 2, nz - 10), (4.5, 26, 40)), (1.10, 1.09, 1.08)); tinta(bulto(A, (0, punta[1] + 2, nz), (5, 5, 14)), (1.05, 1.03, 1.03))
+    tinta(bulto(A, (9.5, O[1] - 14, nz - 14), (4, 20, 14)), (.88, .84, .82)); tinta(bulto(A, (10, punta[1] - 2, nz - 14), (3.0, 7, 8)), (.91, .86, .84))
     tinta(bulto(A, (44, O[1] - 17, nz - 38), (17, 8, 40)), (1.09, 1.08, 1.06)); tinta(bulto(A, (0, O[1] + 42, nz - 16), (32, 20, 60)), (1.05, 1.045, 1.04))
     sube = y - (by + 12 + (X - 25) * .62); tinta(np.exp(-(sube / 9) ** 2) * paso(26, 48, X) * paso(90, 66, X), (.965, .945, .935))
     tinta(paso(50, 74, X) * paso(O[1] + 5, O[1] + 40, y), (.97, .955, .95)); tinta(bulto(A, (0, by - 17, nz - 14), (15, 4.5, 40)), (.88, .83, .81)); tinta(bulto(A, (0, by - 31, nz - 14), (11, 8, 40)), (1.05, 1.03, 1.02))
@@ -85,7 +85,7 @@ if __name__ == "__main__":
     ang = np.arctan2(x, np.abs(y - by) + 16); az2 = np.interp(ang * 60 + 60, np.arange(160), az.random(160)) - .5; az3 = np.interp(ang * 150 + 200, np.arange(420), az.random(420)) - .5; surco = (az2 * .16 + az3 * .13) * paso(.5, .62, sd)
     s *= 1 + labio[..., None] * (np.array([.98, .66, .66]) - 1); s *= (1 + surco * labio)[..., None]; bajo = paso(by + 1, by - 1, y); tinta(labio * bajo * bulto(A, (0, by - 7, B[2]), (12, 3.2, 60)), (1.12, 1.11, 1.11)); tinta(labio * (1 - bajo), (.97, .94, .94)); tinta(labio * np.exp(-(dboca / 1.7) ** 2), (.50, .38, .38)); tinta(np.exp(-((sd - .505) / .022) ** 2), (.90, .80, .80))
     # --- Agujeros de la nariz.
-    luz = np.clip((.93 - g / np.maximum(borroso(g, 40), .05)) / .25, 0, 1) * bulto(A, (7, punta[1] - 7, nz - 10), (7, 6, 14)); tinta(paso(.15, .6, luz), (.42, .30, .28))
+    luz = np.clip((.93 - g / np.maximum(borroso(g, 40), .05)) / .25, 0, 1) * bulto(A, (7, punta[1] - 7, nz - 10), (7, 6, 14)); tinta(paso(.15, .6, luz), (.70, .55, .52))
     peso = paso(84, 66, X) * paso(O[1] + 92, O[1] + 66, y) * paso(-60, -36, y - by) * (~fuera) * paso(nz - 118, nz - 88, z); peso = np.where(fuera & (dboca < 1e3), 1, peso)
     imagen(np.dstack([s * .5, peso])).transpose(Image.ROTATE_90).save(P / "rostro.png")
     # --- Maquillaje.
