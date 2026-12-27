@@ -491,7 +491,57 @@ func reponer_paquetes() -> void:
 
 
 ## Arrastrar el dedo gira a la persona.
+var _dedos := {}  ## Dedos en la pantalla durante el desfile.
+
+
+## En el desfile: arrastrar da la vuelta alrededor de la modelo; dos dedos o la rueda acercan.
+func _manejar(e: InputEvent) -> void:
+	if e is InputEventScreenTouch:
+		if e.pressed:
+			_dedos[e.index] = e.position
+		else:
+			_dedos.erase(e.index)
+	elif e is InputEventScreenDrag:
+		if _dedos.size() == 2 and _dedos.has(e.index):
+			var otro: Vector2 = _dedos[_dedos.keys().filter(func(i: int) -> bool: return i != e.index)[0]]
+			var antes: float = maxf(otro.distance_to(_dedos[e.index]), 20.0)
+			_tomar_camara()
+			escena.acercar(antes / maxf(otro.distance_to(e.position), 20.0))
+		_dedos[e.index] = e.position
+	elif e is InputEventMouseMotion and e.button_mask & MOUSE_BUTTON_MASK_LEFT and _dedos.size() < 2:
+		_tomar_camara()
+		escena.mover_camara(e.relative.x * 0.0095, e.relative.y * 0.005)
+	elif e is InputEventMouseButton and e.pressed and e.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+		_tomar_camara()
+		escena.acercar(0.92 if e.button_index == MOUSE_BUTTON_WHEEL_UP else 1.087)
+
+
+func _tomar_camara() -> void:
+	if escena.libre:
+		return
+	escena.tomar_camara()
+	if is_instance_valid(_ayuda):
+		_ayuda.text = "Dos dedos para acercarte"
+		create_tween().tween_property(_ayuda, "modulate:a", 0.0, 0.8).set_delay(2.5)
+	if is_instance_valid(_salida):
+		_salida.text = "Al jurado"
+
+
+## Si el jugador lleva la cámara, la modelo sigue posando hasta que él pase al jurado.
+func _al_final() -> void:
+	if not escena.libre:
+		_votar()
+		return
+	_desfile = create_tween().set_loops()
+	for p: int in [Persona.Pose.JARRA, Persona.Pose.PERFIL, Persona.Pose.POSAR]:
+		_desfile.tween_callback(func() -> void: escena.persona.pose = p)
+		_desfile.tween_interval(3.0)
+
+
 func _unhandled_input(e: InputEvent) -> void:
+	if estado == Estado.DESFILE:
+		_manejar(e)
+		return
 	if estado in [Estado.CAMARIN, Estado.TALLER, Estado.GUARDAR] and e is InputEventMouseMotion and e.button_mask & MOUSE_BUTTON_MASK_LEFT:
 		if _vuelta:
 			_vuelta.kill()
@@ -752,14 +802,37 @@ func desfilar() -> void:
 		escena.encuadrar(Vector3(0, 1.15, 9.8), Vector3(0.1, 0.90, FONDO)))
 	_desfile.tween_method(_girar, PI, TAU, 1.7).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	_posar(Persona.Pose.POSAR, Vector3(0, 1.15, 9.8), Vector3(0, 0.90, FONDO), 0.7)
-	_desfile.tween_callback(_votar)
+	_desfile.tween_callback(_al_final)
+	_dedos.clear()
+	escena.soltar_camara()
+	_ayuda = UI.texto("Arrastra para dar la vuelta", 28, UI.CREMA, 10)
+	_bloque(1.0, 1.0, -110, -50).add_child(_ayuda)
 	var b := UI.boton("Saltar", UI.CREMA, saltar, 26)
-	b.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	b.position = Vector2(_ui.size.x - 170, 40)
-	b.size = Vector2(146, 72)
-	_ui.add_child(b)
+	_salida = b
+	var zoom := UI.fila(12, true)
+	for q: Array in [["+", 0.78], ["−", 1.28]]:
+		zoom.add_child(_ancho(UI.boton_fino(q[0], false, func() -> void:
+			_tomar_camara()
+			escena.acercar(q[1]), 40), 84, 84))
+	_esquina(zoom, 0.5, -90, 84, 180)
+	_esquina(b, 0.0, 40, 170, 72)
 
 
+## Pega algo al borde derecho, a la altura pedida.
+func _esquina(c: Control, ancla_y: float, y: float, ancho: float, alto: float) -> void:
+	c.anchor_left = 1.0
+	c.anchor_right = 1.0
+	c.anchor_top = ancla_y
+	c.anchor_bottom = ancla_y
+	c.offset_left = -ancho - 24
+	c.offset_right = -24
+	c.offset_top = y
+	c.offset_bottom = y + alto
+	_ui.add_child(c)
+
+
+var _ayuda: Label
+var _salida: Button
 const FONDO := 4.6  ## Dónde termina la pasarela.
 const VUELTA := 0.36  ## Radio de la media vuelta: la da caminando.
 var _toma := -1
@@ -816,6 +889,7 @@ func _caminar(z: float) -> void:
 
 func saltar() -> void:
 	if estado == Estado.DESFILE:
+		escena.soltar_camara()
 		_caminar(FONDO)
 		escena.persona.pose = Persona.Pose.POSAR
 		escena.encuadrar(Vector3(0, 1.15, 9.8), Vector3(0, 0.90, FONDO), true)
@@ -823,6 +897,7 @@ func saltar() -> void:
 
 
 func _votar() -> void:
+	escena.soltar_camara()
 	escena.persona.rotation.y = 0.0
 	escena.persona.position = Vector3(0, 0, FONDO)
 	_cambiar(Estado.RESULTADO)

@@ -117,6 +117,7 @@ func _de_gala(si: bool) -> void:
 
 
 func poner(aspecto: Dictionary, piezas: Array = []) -> void:
+	soltar_camara()
 	_de_gala(false)
 	_iluminar(false)
 	for m in _extras:
@@ -197,7 +198,95 @@ func camarin(zona: int) -> void:
 			encuadrar(Vector3(0.3, y - 0.78, 4.3), Vector3(0, y - 0.90, 0))
 
 
+## Cámara en manos del jugador: da la vuelta completa alrededor de la modelo y la sigue mientras camina.
+var libre := false
+var _rumbo := 0.0    ## Hacia dónde está la cámara; 0 = de frente.
+var _alza := 0.12    ## Cuánto mira desde arriba.
+var _lejos := 4.2    ## Metros hasta la modelo.
+var _orbita := Vector3(0.0, 0.12, 4.2)  ## Lo mismo, ya suavizado.
+
+
+func tomar_camara() -> void:
+	if libre:
+		return
+	libre = true
+	_alrededor(true)
+	# Parte de donde está la cámara, para que no salte.
+	var d := camara.position - persona.position
+	_rumbo = atan2(d.x, d.z)
+	_lejos = clampf(Vector2(d.x, d.z).length() * tan(deg_to_rad(camara.fov * 0.5)) / tan(deg_to_rad(17.5)), 1.3, 7.5)
+	_alza = clampf(atan2(d.y - 1.0, _lejos), -0.12, 0.9)
+	_orbita = Vector3(_rumbo, _alza, _lejos)
+	_lente = 35.0
+	camara.fov = 35.0
+	camara.near = 0.05
+
+
+func mover_camara(giro: float, alza: float) -> void:
+	_rumbo -= giro
+	_alza = clampf(_alza + alza, -0.12, 0.9)
+
+
+func acercar(k: float) -> void:
+	_lejos = clampf(_lejos * k, 1.3, 7.5)
+
+
+func soltar_camara() -> void:
+	libre = false
+	_alrededor(false)
+
+
+var _luces: MultiMeshInstance3D
+
+
+## Con la cámara libre se ve toda la sala: sin público que se cruce por delante y con luces de ciudad alrededor.
+func _alrededor(si: bool) -> void:
+	for m in _sala.find_children("publico*", "MeshInstance3D", true, false):
+		(m as MeshInstance3D).visible = not si
+	if si and _luces == null:
+		var az := RandomNumberGenerator.new()
+		az.seed = 7
+		var punto := QuadMesh.new()
+		punto.size = Vector2.ONE
+		var tinta := ShaderMaterial.new()
+		tinta.shader = preload("res://src/sombras/luces.gdshader")
+		punto.material = tinta
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_colors = true
+		mm.mesh = punto
+		mm.instance_count = 150
+		for i in 150:
+			var a := az.randf() * TAU
+			var r := az.randf_range(7.5, 10.0)
+			mm.set_instance_transform(i, Transform3D(Basis().scaled(Vector3.ONE * az.randf_range(0.10, 0.42)), Vector3(sin(a) * r, az.randf_range(0.0, 4.6), 3.0 + cos(a) * r)))
+			mm.set_instance_color(i, [Color("#ffc36b"), Color("#ff8fa8"), Color("#ffe6c0"), Color("#b98cff")][i % 4] * az.randf_range(0.25, 0.75))
+		_luces = MultiMeshInstance3D.new()
+		_luces.multimesh = mm
+		_luces.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(_luces)
+	if _luces:
+		_luces.visible = si
+	_suave.light_energy = 0.0
+
+
+func _orbitar(delta: float) -> void:
+	_orbita = _orbita.lerp(Vector3(_rumbo, _alza, _lejos), 1.0 - exp(-14.0 * delta))
+	# De cerca mira la cara; de lejos, el cuerpo entero.
+	var alto := lerpf(persona.alto_cara() - 0.10, 0.98, smoothstep(1.9, 4.2, _orbita.z))
+	var mira := persona.position + Vector3(0, alto, 0)
+	var d := Vector3(sin(_orbita.x) * cos(_orbita.y), sin(_orbita.y), cos(_orbita.x) * cos(_orbita.y)) * _orbita.z
+	camara.position = mira + d
+	camara.position.y = maxf(camara.position.y, 0.22)
+	camara.look_at(mira)
+	# La luz de retrato va con la cámara: de espalda también se ve el vestido.
+	_suave.position = camara.position + camara.basis.x * 0.9 + Vector3(0, 0.9, 0)
+	_suave.light_energy = 0.42
+
+
 func encuadrar(lugar: Vector3, mira: Vector3, ya := false, lente := 35.0) -> void:
+	if libre:
+		return
 	_lente = lente
 	_lugar = lugar
 	_mira = mira
@@ -228,6 +317,10 @@ var _destello := OmniLight3D.new()
 var _disparos := 0
 var _mira_actual := Vector3(0, 0.4, 0)
 func _process(delta: float) -> void:
+	if libre and persona:
+		_orbitar(delta)
+		_foco.position = persona.position + Vector3(0, 4.6, 2.1)
+		return
 	var k := 1.0 - exp(-3.2 * delta)
 	_mira_actual = _mira_actual.lerp(_mira, k)
 	camara.position = camara.position.lerp(_lugar, k)

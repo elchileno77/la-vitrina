@@ -41,6 +41,7 @@ def corpino(escote, zbajo, tirante=None, aire=.009, mete=False, filas=70, lados=
     b = np.array([i for i in b if vec[i]])
     for _ in range(4): m.co[b] = np.array([m.co[i] * .5 + m.co[vec[i]].mean(0) * .5 for i in b])
     if m.normals()[:, :2].ravel() @ (m.co[:, :2] - m.co[:, :2].mean(0)).ravel() < 0: m.faces = [q[::-1] for q in m.faces]; m.uv = [q[::-1] for q in m.uv]
+    m.w = m.w.copy(); m.w[:, ARM] *= .12; m.w /= m.w.sum(1, keepdims=True)      # la sisa se queda en el torso: si sigue al brazo, se deshilacha
     p = V.acabado(rim(m, .010, .0025)); return merge([p, tirantes(tirante)]) if tirante else p
 
 

@@ -35,3 +35,8 @@ Con los paquetes descomprimidos en `$I/x/<paquete>/` (`I=~/.cache/la-vitrina-ins
 5. `blender -b --factory-startup -P tools/blender/modelos.py -- escenario iconos`.
 
 `tools/blender/humano/` es una copia de las utilidades de Patagonia Viva.
+
+## Desde la 0.5.0
+
+- `assets/fuentes/Titulo.ttf`: Noto Serif Display Bold, Google, licencia SIL OFL 1.1 (`assets/fuentes/OFL.txt`).
+- `assets/personas/rostro.png`, `afeites.png` y `cejas.png`: propias, las pinta `tools/rostro.py` sobre la malla del rostro; el detalle fino sale de `piel_mujer_0.jpg`.
