@@ -1,0 +1,28 @@
+extends SceneTree
+## Mide cuadros por segundo del desfile en ventana, sin sincronía vertical. Uso: godot --path . -s tools/medir.gd
+
+func _initialize() -> void:
+	_medir.call_deferred()
+
+
+func _medir() -> void:
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	load("res://src/nucleo/progreso.gd").ruta = "user://medir.json"
+	var j: Node = load("res://principal.tscn").instantiate()
+	root.add_child(j)
+	j.abrir(2)
+	for s: Array in j.niveles[2].solucion:
+		j.partida.coser(s[0], s[1], 60)
+	j.escena.persona.vestir_todo(j.niveles[2].solucion)
+	j.desfilar()
+	var t := PackedFloat32Array()
+	var ini := Time.get_ticks_usec()
+	var antes := ini
+	while Time.get_ticks_usec() - ini < 5000000:
+		await process_frame
+		var a := Time.get_ticks_usec()
+		t.append((a - antes) / 1000.0)
+		antes = a
+	t.sort()
+	print("Desfile: %.0f FPS medios, percentil 95 %.1f ms, %d llamadas, %d triángulos" % [t.size() / 5.0, t[int(t.size() * 0.95)], Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)])
+	quit()

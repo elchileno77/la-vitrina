@@ -1,0 +1,1188 @@
+[
+ {
+  "destacada": 2,
+  "facilidad": 0.2688,
+  "jurados": [
+   [
+    0,
+    2
+   ],
+   [
+    2,
+    3
+   ],
+   [
+    1,
+    3
+   ]
+  ],
+  "modelo": 0,
+  "pasa": 0.7957,
+  "prendas": [
+   [
+    "chaqueta",
+    "polera"
+   ],
+   [
+    "short",
+    "campana"
+   ],
+   [
+    "boina",
+    "sombrero"
+   ]
+  ],
+  "solucion": [
+   [
+    "polera",
+    "lunares"
+   ],
+   [
+    "short",
+    "lunares"
+   ],
+   [
+    "boina",
+    "lunares"
+   ]
+  ],
+  "telas": {
+   "lana": 4,
+   "lunares": 3
+  },
+  "texto": "Va a repetir plato. Que respire.",
+  "titulo": "Asado del domingo"
+ },
+ {
+  "destacada": 0,
+  "facilidad": 0.2813,
+  "jurados": [
+   [
+    2,
+    4
+   ],
+   [
+    0,
+    5
+   ],
+   [
+    1,
+    1
+   ]
+  ],
+  "modelo": 1,
+  "pasa": 0.9531,
+  "prendas": [
+   [
+    "blusa",
+    "abrigo"
+   ],
+   [
+    "campana",
+    "falda"
+   ],
+   [
+    "sombrero",
+    "capa"
+   ]
+  ],
+  "solucion": [
+   [
+    "blusa",
+    "mezclilla"
+   ],
+   [
+    "falda",
+    "lentejuelas"
+   ],
+   [
+    "sombrero",
+    "mezclilla"
+   ]
+  ],
+  "telas": {
+   "lentejuelas": 3,
+   "mezclilla": 4
+  },
+  "texto": "Quiere impresionar sin que se note.",
+  "titulo": "Primera cita"
+ },
+ {
+  "destacada": 1,
+  "facilidad": 0.2504,
+  "jurados": [
+   [
+    1,
+    1
+   ],
+   [
+    0,
+    3
+   ],
+   [
+    3,
+    6
+   ]
+  ],
+  "modelo": 2,
+  "pasa": 0.8805,
+  "prendas": [
+   [
+    "abrigo",
+    "chaqueta",
+    "blusa"
+   ],
+   [
+    "short",
+    "pantalon",
+    "falda"
+   ],
+   [
+    "boina",
+    "capa",
+    "bufanda"
+   ]
+  ],
+  "solucion": [
+   [
+    "abrigo",
+    "lunares"
+   ],
+   [
+    "short",
+    "lunares"
+   ],
+   [
+    "boina",
+    "lana"
+   ]
+  ],
+  "telas": {
+   "lana": 4,
+   "lunares": 4
+  },
+  "texto": "Nunca ha visto la nieve. Le han dicho que es fría.",
+  "titulo": "Paseo a la nieve"
+ },
+ {
+  "destacada": 1,
+  "facilidad": 0.2078,
+  "jurados": [
+   [
+    2,
+    1
+   ],
+   [
+    0,
+    9
+   ],
+   [
+    1,
+    1
+   ]
+  ],
+  "modelo": 0,
+  "pasa": 0.9109,
+  "prendas": [
+   [
+    "polera",
+    "chaqueta",
+    "blusa"
+   ],
+   [
+    "campana",
+    "falda",
+    "pantalon"
+   ],
+   [
+    "capa",
+    "sombrero",
+    "bufanda"
+   ]
+  ],
+  "solucion": [
+   [
+    "polera",
+    "seda"
+   ],
+   [
+    "campana",
+    "seda"
+   ],
+   [
+    "capa",
+    "lunares"
+   ]
+  ],
+  "telas": {
+   "lunares": 3,
+   "seda": 4
+  },
+  "texto": "La tía se fija en todo.",
+  "titulo": "Cumpleaños de la tía"
+ },
+ {
+  "destacada": 1,
+  "facilidad": 0.1782,
+  "jurados": [
+   [
+    1,
+    1
+   ],
+   [
+    2,
+    4
+   ],
+   [
+    3,
+    4
+   ]
+  ],
+  "modelo": 1,
+  "pasa": 0.8136,
+  "prendas": [
+   [
+    "chaqueta",
+    "abrigo",
+    "blusa"
+   ],
+   [
+    "short",
+    "pantalon",
+    "campana"
+   ],
+   [
+    "bufanda",
+    "sombrero",
+    "boina"
+   ]
+  ],
+  "solucion": [
+   [
+    "chaqueta",
+    "lana"
+   ],
+   [
+    "short",
+    "lana"
+   ],
+   [
+    "bufanda",
+    "lunares"
+   ]
+  ],
+  "telas": {
+   "lana": 4,
+   "lunares": 3,
+   "seda": 4
+  },
+  "texto": "Canta mal, pero con una confianza enorme.",
+  "titulo": "Noche de karaoke"
+ },
+ {
+  "destacada": 2,
+  "facilidad": 0.2947,
+  "jurados": [
+   [
+    2,
+    2
+   ],
+   [
+    3,
+    2
+   ],
+   [
+    0,
+    3
+   ]
+  ],
+  "modelo": 2,
+  "pasa": 0.8307,
+  "prendas": [
+   [
+    "polera",
+    "abrigo",
+    "blusa"
+   ],
+   [
+    "pantalon",
+    "campana",
+    "falda"
+   ],
+   [
+    "boina",
+    "capa",
+    "bufanda"
+   ]
+  ],
+  "solucion": [
+   [
+    "polera",
+    "seda"
+   ],
+   [
+    "pantalon",
+    "seda"
+   ],
+   [
+    "boina",
+    "lentejuelas"
+   ]
+  ],
+  "telas": {
+   "algodon": 4,
+   "lentejuelas": 2,
+   "seda": 3
+  },
+  "texto": "Dijo que hablaba francés.",
+  "titulo": "Entrevista de trabajo"
+ },
+ {
+  "destacada": 2,
+  "facilidad": 0.1431,
+  "jurados": [
+   [
+    1,
+    4
+   ],
+   [
+    3,
+    4
+   ],
+   [
+    2,
+    2
+   ]
+  ],
+  "modelo": 0,
+  "pasa": 0.6764,
+  "prendas": [
+   [
+    "chaqueta",
+    "abrigo",
+    "blusa"
+   ],
+   [
+    "falda",
+    "campana",
+    "pantalon"
+   ],
+   [
+    "sombrero",
+    "bufanda",
+    "boina"
+   ]
+  ],
+  "solucion": [
+   [
+    "chaqueta",
+    "mezclilla"
+   ],
+   [
+    "pantalon",
+    "lana"
+   ],
+   [
+    "bufanda",
+    "mezclilla"
+   ]
+  ],
+  "telas": {
+   "algodon": 2,
+   "lana": 2,
+   "mezclilla": 3
+  },
+  "texto": "Hay arena, viento y un ex.",
+  "titulo": "Matrimonio en la playa"
+ },
+ {
+  "destacada": 0,
+  "facilidad": 0.1282,
+  "jurados": [
+   [
+    3,
+    1
+   ],
+   [
+    1,
+    4
+   ],
+   [
+    0,
+    3
+   ]
+  ],
+  "modelo": 1,
+  "pasa": 0.7268,
+  "prendas": [
+   [
+    "chaqueta",
+    "blusa",
+    "polera"
+   ],
+   [
+    "pantalon",
+    "campana",
+    "short"
+   ],
+   [
+    "boina",
+    "sombrero",
+    "bufanda"
+   ]
+  ],
+  "solucion": [
+   [
+    "chaqueta",
+    "lunares"
+   ],
+   [
+    "short",
+    "mezclilla"
+   ],
+   [
+    "boina",
+    "mezclilla"
+   ]
+  ],
+  "telas": {
+   "lana": 2,
+   "lunares": 4,
+   "mezclilla": 2
+  },
+  "texto": "Va por una lámpara. Volverá con tres.",
+  "titulo": "Feria de las pulgas"
+ },
+ {
+  "destacada": 0,
+  "facilidad": 0.1208,
+  "jurados": [
+   [
+    0,
+    6
+   ],
+   [
+    2,
+    4
+   ],
+   [
+    1,
+    1
+   ]
+  ],
+  "modelo": 2,
+  "pasa": 0.5856,
+  "prendas": [
+   [
+    "polera",
+    "chaqueta",
+    "blusa",
+    "abrigo"
+   ],
+   [
+    "campana",
+    "falda",
+    "pantalon",
+    "short"
+   ],
+   [
+    "bufanda",
+    "capa",
+    "sombrero",
+    "boina"
+   ]
+  ],
+  "solucion": [
+   [
+    "polera",
+    "lunares"
+   ],
+   [
+    "campana",
+    "retazo"
+   ],
+   [
+    "capa",
+    "seda"
+   ]
+  ],
+  "telas": {
+   "lana": 2,
+   "lunares": 3,
+   "seda": 2
+  },
+  "texto": "Alfombra roja prestada por el vecino.",
+  "titulo": "Gala del barrio"
+ },
+ {
+  "destacada": 1,
+  "facilidad": 0.1306,
+  "jurados": [
+   [
+    1,
+    2
+   ],
+   [
+    2,
+    3
+   ],
+   [
+    3,
+    3
+   ]
+  ],
+  "modelo": 0,
+  "pasa": 0.6644,
+  "prendas": [
+   [
+    "polera",
+    "chaqueta",
+    "blusa",
+    "abrigo"
+   ],
+   [
+    "falda",
+    "campana",
+    "pantalon",
+    "short"
+   ],
+   [
+    "boina",
+    "capa",
+    "sombrero",
+    "bufanda"
+   ]
+  ],
+  "solucion": [
+   [
+    "polera",
+    "seda"
+   ],
+   [
+    "falda",
+    "lunares"
+   ],
+   [
+    "capa",
+    "lana"
+   ]
+  ],
+  "telas": {
+   "lana": 3,
+   "lunares": 3,
+   "seda": 3
+  },
+  "texto": "El pronóstico decía sol.",
+  "titulo": "Camping con lluvia"
+ },
+ {
+  "destacada": 0,
+  "facilidad": 0.1728,
+  "jurados": [
+   [
+    3,
+    1
+   ],
+   [
+    1,
+    2
+   ],
+   [
+    0,
+    6
+   ]
+  ],
+  "modelo": 1,
+  "pasa": 0.6963,
+  "prendas": [
+   [
+    "blusa",
+    "polera",
+    "abrigo",
+    "chaqueta"
+   ],
+   [
+    "short",
+    "campana",
+    "pantalon",
+    "falda"
+   ],
+   [
+    "boina",
+    "capa",
+    "bufanda",
+    "sombrero"
+   ]
+  ],
+  "solucion": [
+   [
+    "blusa",
+    "lunares"
+   ],
+   [
+    "short",
+    "lunares"
+   ],
+   [
+    "boina",
+    "seda"
+   ]
+  ],
+  "telas": {
+   "lentejuelas": 2,
+   "lunares": 3,
+   "seda": 2
+  },
+  "texto": "Que nadie note los veinte años.",
+  "titulo": "Reencuentro de curso"
+ },
+ {
+  "destacada": 1,
+  "facilidad": 0.0903,
+  "jurados": [
+   [
+    2,
+    4
+   ],
+   [
+    1,
+    2
+   ],
+   [
+    0,
+    4
+   ]
+  ],
+  "modelo": 2,
+  "pasa": 0.634,
+  "prendas": [
+   [
+    "chaqueta",
+    "blusa",
+    "abrigo",
+    "polera"
+   ],
+   [
+    "pantalon",
+    "falda",
+    "short",
+    "campana"
+   ],
+   [
+    "capa",
+    "boina",
+    "bufanda",
+    "sombrero"
+   ]
+  ],
+  "solucion": [
+   [
+    "chaqueta",
+    "mezclilla"
+   ],
+   [
+    "pantalon",
+    "lana"
+   ],
+   [
+    "capa",
+    "lentejuelas"
+   ]
+  ],
+  "telas": {
+   "lana": 3,
+   "lentejuelas": 2,
+   "mezclilla": 3
+  },
+  "texto": "Primera fila, tapones incluidos.",
+  "titulo": "Concierto de rock"
+ },
+ {
+  "destacada": 2,
+  "facilidad": 0.0758,
+  "jurados": [
+   [
+    0,
+    3
+   ],
+   [
+    3,
+    3
+   ],
+   [
+    2,
+    4
+   ]
+  ],
+  "modelo": 0,
+  "pasa": 0.5172,
+  "prendas": [
+   [
+    "abrigo",
+    "blusa",
+    "polera",
+    "chaqueta"
+   ],
+   [
+    "campana",
+    "falda",
+    "short",
+    "pantalon"
+   ],
+   [
+    "capa",
+    "bufanda",
+    "sombrero",
+    "boina"
+   ]
+  ],
+  "solucion": [
+   [
+    "abrigo",
+    "algodon"
+   ],
+   [
+    "campana",
+    "retazo"
+   ],
+   [
+    "capa",
+    "lunares"
+   ]
+  ],
+  "telas": {
+   "algodon": 3,
+   "lentejuelas": 2,
+   "lunares": 2
+  },
+  "texto": "Actúa de árbol, pero protagonista.",
+  "titulo": "Estreno de teatro"
+ },
+ {
+  "destacada": 1,
+  "facilidad": 0.0662,
+  "jurados": [
+   [
+    0,
+    3
+   ],
+   [
+    2,
+    5
+   ],
+   [
+    1,
+    5
+   ]
+  ],
+  "modelo": 1,
+  "pasa": 0.4293,
+  "prendas": [
+   [
+    "polera",
+    "chaqueta",
+    "blusa",
+    "abrigo"
+   ],
+   [
+    "pantalon",
+    "campana",
+    "short",
+    "falda"
+   ],
+   [
+    "capa",
+    "sombrero",
+    "boina",
+    "bufanda"
+   ]
+  ],
+  "solucion": [
+   [
+    "polera",
+    "mezclilla"
+   ],
+   [
+    "pantalon",
+    "lunares"
+   ],
+   [
+    "sombrero",
+    "mezclilla"
+   ]
+  ],
+  "telas": {
+   "algodon": 3,
+   "lunares": 2,
+   "mezclilla": 2
+  },
+  "texto": "Doce horas y un asiento duro.",
+  "titulo": "Viaje en tren nocturno"
+ },
+ {
+  "destacada": 1,
+  "facilidad": 0.0584,
+  "jurados": [
+   [
+    3,
+    6
+   ],
+   [
+    2,
+    3
+   ],
+   [
+    1,
+    2
+   ]
+  ],
+  "modelo": 2,
+  "pasa": 0.5933,
+  "prendas": [
+   [
+    "abrigo",
+    "blusa",
+    "chaqueta",
+    "polera"
+   ],
+   [
+    "campana",
+    "pantalon",
+    "falda",
+    "short"
+   ],
+   [
+    "boina",
+    "sombrero",
+    "bufanda",
+    "capa"
+   ]
+  ],
+  "solucion": [
+   [
+    "abrigo",
+    "mezclilla"
+   ],
+   [
+    "campana",
+    "lana"
+   ],
+   [
+    "boina",
+    "seda"
+   ]
+  ],
+  "telas": {
+   "lana": 3,
+   "mezclilla": 3,
+   "seda": 2
+  },
+  "texto": "La pasarela no tiene calefacción.",
+  "titulo": "Desfile de invierno"
+ },
+ {
+  "destacada": 2,
+  "facilidad": 0.0992,
+  "jurados": [
+   [
+    2,
+    6
+   ],
+   [
+    1,
+    2
+   ],
+   [
+    3,
+    1
+   ]
+  ],
+  "modelo": 0,
+  "pasa": 0.6319,
+  "prendas": [
+   [
+    "chaqueta",
+    "abrigo",
+    "polera",
+    "blusa"
+   ],
+   [
+    "falda",
+    "short",
+    "pantalon",
+    "campana"
+   ],
+   [
+    "boina",
+    "capa",
+    "sombrero",
+    "bufanda"
+   ]
+  ],
+  "solucion": [
+   [
+    "chaqueta",
+    "lentejuelas"
+   ],
+   [
+    "short",
+    "lunares"
+   ],
+   [
+    "boina",
+    "lunares"
+   ]
+  ],
+  "telas": {
+   "lentejuelas": 2,
+   "lunares": 3,
+   "seda": 3
+  },
+  "texto": "Va de sí mismo, pero mejor.",
+  "titulo": "Fiesta de disfraces"
+ },
+ {
+  "destacada": 2,
+  "facilidad": 0.0424,
+  "jurados": [
+   [
+    0,
+    6
+   ],
+   [
+    1,
+    3
+   ],
+   [
+    2,
+    4
+   ]
+  ],
+  "modelo": 1,
+  "pasa": 0.4769,
+  "prendas": [
+   [
+    "polera",
+    "blusa",
+    "chaqueta",
+    "abrigo"
+   ],
+   [
+    "campana",
+    "short",
+    "falda",
+    "pantalon"
+   ],
+   [
+    "bufanda",
+    "boina",
+    "sombrero",
+    "capa"
+   ]
+  ],
+  "solucion": [
+   [
+    "polera",
+    "lentejuelas"
+   ],
+   [
+    "campana",
+    "retazo"
+   ],
+   [
+    "capa",
+    "seda"
+   ]
+  ],
+  "telas": {
+   "algodon": 2,
+   "lentejuelas": 2,
+   "seda": 3
+  },
+  "texto": "Ya rompió un florero la última vez.",
+  "titulo": "Cena con los suegros"
+ },
+ {
+  "destacada": 2,
+  "facilidad": 0.0313,
+  "jurados": [
+   [
+    3,
+    5
+   ],
+   [
+    1,
+    3
+   ],
+   [
+    0,
+    1
+   ]
+  ],
+  "modelo": 2,
+  "pasa": 0.7318,
+  "prendas": [
+   [
+    "chaqueta",
+    "polera",
+    "blusa",
+    "abrigo"
+   ],
+   [
+    "campana",
+    "short",
+    "pantalon",
+    "falda"
+   ],
+   [
+    "boina",
+    "bufanda",
+    "sombrero",
+    "capa"
+   ]
+  ],
+  "solucion": [
+   [
+    "abrigo",
+    "algodon"
+   ],
+   [
+    "campana",
+    "retazo"
+   ],
+   [
+    "bufanda",
+    "seda"
+   ]
+  ],
+  "telas": {
+   "algodon": 3,
+   "lentejuelas": 2,
+   "seda": 2
+  },
+  "texto": "Calor de día, hielo de noche.",
+  "titulo": "Festival en el desierto"
+ },
+ {
+  "destacada": 2,
+  "facilidad": 0.0205,
+  "jurados": [
+   [
+    1,
+    2
+   ],
+   [
+    3,
+    3
+   ],
+   [
+    0,
+    7
+   ]
+  ],
+  "modelo": 0,
+  "pasa": 0.314,
+  "prendas": [
+   [
+    "chaqueta",
+    "blusa",
+    "polera",
+    "abrigo"
+   ],
+   [
+    "falda",
+    "short",
+    "pantalon",
+    "campana"
+   ],
+   [
+    "capa",
+    "bufanda",
+    "sombrero",
+    "boina"
+   ]
+  ],
+  "solucion": [
+   [
+    "chaqueta",
+    "algodon"
+   ],
+   [
+    "falda",
+    "retazo"
+   ],
+   [
+    "bufanda",
+    "seda"
+   ]
+  ],
+  "telas": {
+   "algodon": 2,
+   "lunares": 2,
+   "seda": 2
+  },
+  "texto": "Tiene listo el discurso. Dura una hora.",
+  "titulo": "Premio a la trayectoria"
+ },
+ {
+  "destacada": 1,
+  "facilidad": 0.0116,
+  "jurados": [
+   [
+    1,
+    5
+   ],
+   [
+    0,
+    3
+   ],
+   [
+    2,
+    6
+   ]
+  ],
+  "modelo": 1,
+  "pasa": 0.305,
+  "prendas": [
+   [
+    "abrigo",
+    "chaqueta",
+    "polera",
+    "blusa"
+   ],
+   [
+    "campana",
+    "falda",
+    "short",
+    "pantalon"
+   ],
+   [
+    "bufanda",
+    "boina",
+    "sombrero",
+    "capa"
+   ]
+  ],
+  "solucion": [
+   [
+    "chaqueta",
+    "seda"
+   ],
+   [
+    "short",
+    "mezclilla"
+   ],
+   [
+    "boina",
+    "mezclilla"
+   ]
+  ],
+  "telas": {
+   "lentejuelas": 3,
+   "mezclilla": 3,
+   "seda": 3
+  },
+  "texto": "Toda la ciudad mira. Sin presión.",
+  "titulo": "La gran vitrina"
+ }
+]

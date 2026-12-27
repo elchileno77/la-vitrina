@@ -1,0 +1,163 @@
+extends Node3D
+## Sala 3D: vitrina, pasarela, público y cámara.
+
+const Persona = preload("persona.gd")
+var camara := Camera3D.new()
+var persona: Persona
+var _extras: Array[Persona] = []
+var _mira := Vector3(0, 0.4, 0)
+var _lugar := Vector3(0, 1.0, 7.9)
+var _papel := CPUParticles3D.new()
+var _foco := SpotLight3D.new()
+var _sol := DirectionalLight3D.new()
+var _suave := OmniLight3D.new()  ## Luz de espejo del camarín.
+
+
+func _init() -> void:
+	var sala: Node = (load("res://assets/modelos/escenario.glb") as PackedScene).instantiate()
+	add_child(sala)
+	# Solo las personas dan sombra: la sala se la daría a sí misma, con rayas.
+	for m: MeshInstance3D in sala.find_children("*", "MeshInstance3D", true, false):
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var amb := Environment.new()
+	amb.background_mode = Environment.BG_COLOR
+	amb.background_color = Color("#25152f")
+	amb.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	amb.ambient_light_color = Color("#c9b4e6")
+	amb.ambient_light_energy = 0.55
+	amb.tonemap_mode = Environment.TONE_MAPPER_AGX
+	var mundo := WorldEnvironment.new()
+	mundo.environment = amb
+	add_child(mundo)
+	var sol := _sol
+	sol.rotation = Vector3(-0.80, 0.50, 0)
+	sol.light_color = Color("#fff0dc")
+	sol.light_energy = 0.62
+	sol.shadow_enabled = true
+	sol.shadow_normal_bias = 3.0
+	sol.shadow_bias = 0.14
+	sol.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+	sol.directional_shadow_max_distance = 14.0
+	add_child(sol)
+	_foco.spot_range = 9.0
+	_foco.spot_angle = 24.0
+	_foco.light_energy = 0.40
+	_foco.light_color = Color("#ffd9e6")
+	_foco.rotation.x = -1.15
+	add_child(_foco)
+	_suave.light_color = Color("#fff1e4")
+	_suave.light_energy = 0.0
+	_suave.omni_range = 5.0
+	_suave.omni_attenuation = 0.6
+	add_child(_suave)
+	camara.fov = 35.0
+	add_child(camara)
+	_papel.emitting = false
+	_papel.one_shot = true
+	_papel.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_papel.amount = 110
+	_papel.lifetime = 3.2
+	_papel.explosiveness = 0.75
+	_papel.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	_papel.emission_box_extents = Vector3(1.1, 0.1, 0.8)
+	_papel.direction = Vector3.DOWN
+	_papel.gravity = Vector3(0, -0.9, 0)
+	_papel.initial_velocity_max = 0.6
+	_papel.angular_velocity_max = 260.0
+	_papel.angle_max = 360.0
+	var hoja := QuadMesh.new()
+	hoja.size = Vector2(0.05, 0.03)
+	var tinta := StandardMaterial3D.new()
+	tinta.vertex_color_use_as_albedo = true
+	tinta.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	tinta.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	hoja.material = tinta
+	_papel.mesh = hoja
+	var tonos := Gradient.new()
+	tonos.interpolation_mode = Gradient.GRADIENT_INTERPOLATE_CONSTANT
+	tonos.offsets = PackedFloat32Array([0.0, 0.25, 0.5, 0.75])
+	tonos.colors = PackedColorArray([Color("#ffcf4a"), Color("#ff5f8f"), Color("#6fd6c5"), Color("#ffffff")])
+	_papel.color_initial_ramp = tonos
+	add_child(_papel)
+
+
+func poner(aspecto: Dictionary, piezas: Array = []) -> void:
+	_iluminar(false)
+	for m in _extras:
+		m.queue_free()
+	_extras.clear()
+	if persona:
+		persona.queue_free()
+	persona = Persona.new(aspecto)
+	add_child(persona)
+	if not piezas.is_empty():
+		persona.vestir_todo(piezas)
+
+
+## Vitrina de la portada: hasta dos atuendos ganados, o dos de muestra.
+func portada(modelos: Array, guardados: Array) -> void:
+	var muestra: Array = [[0, [["blusa", "lunares"], ["falda", "seda"], ["sombrero", "lunares"]]], [1, [["chaqueta", "lentejuelas"], ["campana", "mezclilla"], ["boina", "lentejuelas"]]]]
+	for i in guardados.size():
+		muestra[i] = guardados[i]
+	poner(modelos[int(muestra[0][0])], muestra[0][1])
+	persona.position = Vector3(-0.52, 0, 0)
+	persona.rotation.y = 0.18
+	persona.pose = Persona.Pose.POSAR
+	var otro := Persona.new(modelos[int(muestra[1][0])], 1.7)
+	add_child(otro)
+	otro.vestir_todo(muestra[1][1])
+	otro.position = Vector3(0.52, 0, -0.1)
+	otro.rotation.y = -0.18
+	_extras.append(otro)
+	encuadrar(Vector3(0, 1.2, 7.4), Vector3(0, 1.02, 0), true)
+
+
+func taller() -> void:
+	persona.position = Vector3.ZERO
+	encuadrar(Vector3(0, 1.0, 7.9), Vector3(0, 0.20, 0), true)
+
+
+func _iluminar(espejo: bool) -> void:
+	_suave.position = Vector3(0.5, 1.75, 1.9)
+	_suave.light_energy = 1.05 if espejo else 0.0
+	_sol.light_energy = 0.22 if espejo else 0.62
+	_foco.light_energy = 0.12 if espejo else 0.40
+
+
+## Camarín: zona 0 cara, 1 pies, 2 manos.
+func camarin(zona: int) -> void:
+	var y := persona.alto_cara()
+	persona.position = Vector3.ZERO
+	_iluminar(true)
+	match zona:
+		0:
+			encuadrar(Vector3(0, y - 0.02, 1.45), Vector3(0, y - 0.155, 0))
+		1:
+			encuadrar(Vector3(0.7, 0.75, 2.5), Vector3(0, -0.10, 0))
+		2:
+			encuadrar(Vector3(0.30, y * 0.56, 1.55), Vector3(0.16, y * 0.43, 0))
+
+
+func encuadrar(lugar: Vector3, mira: Vector3, ya := false) -> void:
+	_lugar = lugar
+	_mira = mira
+	if ya:
+		camara.position = lugar
+		camara.look_at_from_position(lugar, mira)
+
+
+func papelitos() -> void:
+	_papel.position = persona.position + Vector3(0, 3.0, 0.3)
+	_papel.restart()
+	_papel.emitting = true
+
+
+var _mira_actual := Vector3(0, 0.4, 0)
+func _process(delta: float) -> void:
+	var k := 1.0 - exp(-3.2 * delta)
+	_mira_actual = _mira_actual.lerp(_mira, k)
+	camara.position = camara.position.lerp(_lugar, k)
+	if not camara.position.is_equal_approx(_mira_actual):
+		camara.look_at(_mira_actual)
+	if persona:
+		_foco.position = persona.position + Vector3(0, 4.6, 2.1)

@@ -1,0 +1,605 @@
+extends Node
+## Une la sala 3D, la interfaz y la partida. Los métodos públicos son los mismos que usan los botones.
+
+const Reglas = preload("res://src/nucleo/reglas.gd")
+const Partida = preload("res://src/nucleo/partida.gd")
+const Progreso = preload("res://src/nucleo/progreso.gd")
+const Escena = preload("escena.gd")
+const Persona = preload("persona.gd")
+const Aspecto = preload("res://src/nucleo/aspecto.gd")
+const Mesa = preload("mesa.gd")
+const Rasgo = preload("rasgo.gd")
+const Sonido = preload("sonido.gd")
+const UI = preload("ui.gd")
+enum Estado { PORTADA, CAMARIN, NIVELES, ENCARGO, TALLER, CORTE, DESFILE, RESULTADO }
+
+var estado := Estado.PORTADA
+var niveles: Array = []
+var actual := 0
+var partida: Partida
+var parte := 0
+var prenda := ""
+var tela := ""
+var escena := Escena.new()
+var mesa := Mesa.new()
+var sonido := Sonido.new()
+var _capa := CanvasLayer.new()
+var _ui := Control.new()
+var _desfile: Tween
+
+
+func _ready() -> void:
+	Progreso.cargar()
+	niveles = JSON.parse_string(FileAccess.get_file_as_string("res://niveles.json"))
+	add_child(escena)
+	add_child(sonido)
+	add_child(_capa)
+	sonido.activo = Progreso.sonido
+	var tema := UI.tema()
+	for c: Control in [_ui, mesa]:
+		c.theme = tema
+		c.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		_capa.add_child(c)
+	_ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	mesa.cortado.connect(_cortado)
+	mesa.chasquido.connect(func() -> void: sonido.tocar("tijera", randf_range(0.9, 1.15)))
+	ir_portada()
+
+
+func _notification(que: int) -> void:
+	if que == NOTIFICATION_WM_GO_BACK_REQUEST:
+		match estado:
+			Estado.PORTADA:
+				get_tree().quit()
+			Estado.CORTE:
+				cancelar_corte()
+			_:
+				ir_portada()
+
+
+# --- Portada y niveles ---
+
+func ir_portada() -> void:
+	_cambiar(Estado.PORTADA)
+	sonido.musica("taller")
+	escena.portada(Progreso.modelos, Progreso.vitrina)
+	var arriba := _bloque(0.0, 0.0, 70, 260)
+	arriba.add_child(UI.texto("La Vitrina", 104, UI.CREMA, 26))
+	arriba.add_child(UI.texto("Corta, cose y conquista la pasarela", 32, UI.ORO, 12))
+	var abajo := _bloque(1.0, 1.0, -330, -50)
+	abajo.add_child(_ancho(UI.boton("Jugar · Encargo %d" % (_siguiente() + 1), UI.ORO, func() -> void: _clic(abrir.bind(_siguiente())), 44), 460, 110))
+	var f := UI.fila(16)
+	f.add_child(_ancho(UI.boton("Encargos", UI.CREMA, func() -> void: _clic(ir_niveles), 28), 210, 84))
+	f.add_child(_ancho(UI.boton("Camarín", UI.CREMA, func() -> void: _clic(ir_camarin), 28), 210, 84))
+	f.add_child(_ancho(UI.boton("Sonido: sí" if Progreso.sonido else "Sonido: no", UI.CREMA, alternar_sonido, 28), 210, 84))
+	abajo.add_child(f)
+
+
+func alternar_sonido() -> void:
+	Progreso.sonido = not Progreso.sonido
+	Progreso.guardar()
+	sonido.activar(Progreso.sonido)
+	ir_portada()
+
+
+func ir_niveles() -> void:
+	_cambiar(Estado.NIVELES)
+	_velo()
+	var c := _bloque(0.0, 1.0, 60, -40)
+	c.add_child(UI.texto("Encargos", 60, UI.CREMA, 16))
+	var g := GridContainer.new()
+	g.columns = 4
+	g.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	g.add_theme_constant_override("h_separation", 14)
+	g.add_theme_constant_override("v_separation", 14)
+	for n in niveles.size():
+		var abierto := n <= Progreso.estrellas.size()
+		var v := UI.fila(2, true)
+		v.add_child(UI.texto(str(n + 1), 44))
+		if n < Progreso.estrellas.size():
+			v.add_child(UI.estrellas(Progreso.estrellas[n], 30))
+		elif not abierto:
+			v.add_child(UI.texto("cerrado", 20))
+		g.add_child(_ancho(UI.tarjeta(v, n == _siguiente(), func() -> void: _clic(abrir.bind(n)), abierto), 150, 140))
+	c.add_child(g)
+	c.add_child(_ancho(UI.boton("Volver", UI.CREMA, func() -> void: _clic(ir_portada)), 260, 84))
+
+
+func _siguiente() -> int:
+	return mini(Progreso.estrellas.size(), niveles.size() - 1)
+
+
+# --- Camarín ---
+
+## Por pestaña: nombre, zona que mira la cámara y rasgos que se eligen.
+const CAMARIN := [
+	["Persona", 0, ["genero", "cara", "piel", "ojos"]],
+	["Pelo", 0, ["pelo", "color_pelo", "cejas"]],
+	["Maquillaje", 0, ["labios", "sombra", "rubor", "delineado", "pestanas"]],
+	["Manos", 2, ["unas", "guantes"]],
+	["Joyas", 0, ["lentes", "aros", "collar"]],
+	["Zapatos", 1, ["zapatos"]],
+]
+const TITULOS := {genero = "Modelo", cara = "Cara", piel = "Piel", ojos = "Ojos", pelo = "Peinado", color_pelo = "Color de pelo", cejas = "Cejas", labios = "Labios", sombra = "Sombra de ojos", rubor = "Rubor", delineado = "Delineador", pestanas = "Pestañas", unas = "Uñas", guantes = "Guantes", lentes = "Lentes", aros = "Aros", collar = "Collar", zapatos = "Zapatos"}
+var _modelo := 0
+var _pestana := 0
+
+
+func ir_camarin() -> void:
+	_modelo = 0
+	_pestana = 0
+	ver_modelo(0)
+
+
+func ver_modelo(m: int) -> void:
+	_modelo = m
+	escena.poner(Progreso.modelos[m], [["polera", "algodon"], ["pantalon", "mezclilla"], ["", ""]])
+	_pintar_camarin()
+
+
+func ver_pestana(p: int) -> void:
+	_pestana = p
+	_pintar_camarin()
+
+
+func elegir_rasgo(rasgo: String, valor: Variant) -> void:
+	var a: Dictionary = Progreso.modelos[_modelo].duplicate()
+	a[rasgo] = valor
+	_guardar_aspecto(a)
+
+
+func al_azar() -> void:
+	_guardar_aspecto(Aspecto.al_azar(_modelo))
+
+
+func _guardar_aspecto(a: Dictionary) -> void:
+	Progreso.modelos[_modelo] = Aspecto.sanar(a, _modelo)
+	Progreso.guardar()
+	escena.persona.arreglar(Progreso.modelos[_modelo])
+	_pintar_camarin()
+
+
+func _pintar_camarin() -> void:
+	_cambiar(Estado.CAMARIN)
+	escena.camarin(CAMARIN[_pestana][1])
+	var arriba := _bloque(0.0, 0.0, 30, 190)
+	arriba.add_child(UI.texto("Camarín", 52, UI.CREMA, 16))
+	var fm := UI.fila(10)
+	for m in 3:
+		fm.add_child(_ancho(UI.boton("Modelo %d" % (m + 1), UI.ORO if m == _modelo else UI.CREMA, func() -> void: _clic(ver_modelo.bind(m)), 26), 200, 68))
+	arriba.add_child(fm)
+	var c := _panel(1.0, -590, -14)
+	for grupo in 2:
+		var fp := UI.fila(8)
+		for p in range(grupo * 3, grupo * 3 + 3):
+			fp.add_child(_ancho(UI.boton(CAMARIN[p][0], UI.ROSA.lightened(0.45) if p == _pestana else UI.CREMA, func() -> void: _clic(ver_pestana.bind(p)), 24), 212, 52))
+		c.add_child(fp)
+	var a: Dictionary = Progreso.modelos[_modelo]
+	for rasgo: String in CAMARIN[_pestana][2]:
+		var fr := UI.fila(8)
+		var t := UI.texto(TITULOS[rasgo], 22)
+		t.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		t.custom_minimum_size = Vector2(138, 54)
+		fr.add_child(t)
+		var op := _opciones(rasgo, a)
+		var g := GridContainer.new()
+		g.columns = 3 if op.size() > 4 and op[0][1] is String else op.size()
+		g.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		g.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		for sep: String in ["h_separation", "v_separation"]:
+			g.add_theme_constant_override(sep, 8)
+		for o: Array in op:
+			var elegida: bool = a[rasgo] == o[0]
+			var accion := func() -> void: _clic(elegir_rasgo.bind(rasgo, o[0]))
+			var b := UI.muestra(o[1], elegida, accion) if o[1] is Color else UI.boton(o[1], UI.ORO if elegida else UI.CREMA, accion, 22)
+			b.name = "%s_%s" % [rasgo, o[0]]
+			b.custom_minimum_size = Vector2(0, 54)
+			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			g.add_child(b)
+		fr.add_child(g)
+		c.add_child(fr)
+	var aire := Control.new()
+	aire.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	aire.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	c.add_child(aire)
+	var fb := UI.fila(12)
+	fb.add_child(_ancho(UI.boton("Al azar", UI.CREMA, func() -> void: _clic(al_azar), 28), 230, 74))
+	fb.add_child(_ancho(UI.boton("Listo", UI.ORO, func() -> void: _clic(ir_portada), 34), 380, 74))
+	c.add_child(fb)
+
+
+## Lista de [valor, texto o color] de un rasgo.
+func _opciones(rasgo: String, a: Dictionary) -> Array:
+	var colores := {piel = Aspecto.MUESTRA_PIEL, ojos = Aspecto.MUESTRA_OJOS, color_pelo = Aspecto.COLOR_PELO, labios = Aspecto.LABIOS, sombra = Aspecto.SOMBRA, rubor = Aspecto.RUBOR, unas = Aspecto.UNAS}
+	var textos := {genero = ["Mujer", "Hombre"], lentes = ["No", "Redondos", "De marco"], zapatos = ["Botines", "Bajos" if a.genero == Aspecto.MUJER else "Zapatos"]}
+	var out := []
+	if rasgo == "pelo":
+		for p: String in Aspecto.PELOS[a.genero]:
+			out.append([p, Aspecto.PELOS[a.genero][p]])
+		return out
+	for i in int(Aspecto.OPCIONES[rasgo]):
+		if colores.has(rasgo):
+			var col: Color = colores[rasgo][i]
+			out.append([i, Color(col, 1.0) if col.a > 0.0 else col])
+		elif textos.has(rasgo):
+			out.append([i, textos[rasgo][i]])
+		elif int(Aspecto.OPCIONES[rasgo]) == 2:
+			out.append([i, ["No", "Sí"][i]])
+		else:
+			out.append([i, str(i + 1)])
+	return out
+
+
+## Arrastrar el dedo gira a la persona.
+func _unhandled_input(e: InputEvent) -> void:
+	if estado == Estado.CAMARIN and e is InputEventMouseMotion and e.button_mask & MOUSE_BUTTON_MASK_LEFT:
+		escena.persona.rotation.y += e.relative.x * 0.009
+
+
+# --- Encargo ---
+
+func abrir(n: int) -> void:
+	actual = n
+	partida = Partida.new(niveles[n])
+	_cambiar(Estado.ENCARGO)
+	sonido.musica("taller")
+	escena.poner(Progreso.modelos[int(partida.nivel.modelo)])
+	escena.taller()
+	var c := _panel(1.0, -650, -40)
+	c.add_child(UI.texto("ENCARGO %d" % (n + 1), 26, UI.ROSA))
+	c.add_child(UI.texto(partida.nivel.titulo, 48))
+	var t := UI.texto(partida.nivel.texto, 28)
+	t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	c.add_child(t)
+	c.add_child(UI.texto("El jurado pide", 26, UI.ROSA))
+	for j: Array in partida.nivel.jurados:
+		var f := UI.fila(12)
+		f.add_child(Rasgo.new(int(j[0]), 46))
+		f.add_child(UI.texto("%s: %d o más" % [Reglas.RASGOS[int(j[0])], int(j[1])], 32))
+		c.add_child(f)
+	c.add_child(UI.texto("Convence al menos a dos de los tres", 24, Color(UI.TINTA, 0.8)))
+	c.add_child(_ancho(UI.boton("Al taller", UI.ORO, func() -> void: _clic(ir_taller), 38), 340, 92))
+
+
+# --- Taller ---
+
+func ir_taller() -> void:
+	parte = _primera_libre()
+	prenda = ""
+	tela = ""
+	_pintar_taller()
+
+
+func elegir_parte(p: int) -> void:
+	_quitar_prueba()
+	parte = p
+	prenda = ""
+	tela = ""
+	_clic(_pintar_taller)
+
+
+func elegir_prenda(p: String) -> void:
+	prenda = p
+	if tela == "" or not partida.puede(prenda, tela):
+		tela = _tela_posible()
+	_probar()
+
+
+func elegir_tela(t: String) -> void:
+	tela = t
+	_probar()
+
+
+func descoser() -> void:
+	_quitar_prueba()
+	var p := partida.descoser()
+	if p < 0:
+		return
+	escena.persona.vestir(p)
+	parte = p
+	prenda = ""
+	tela = ""
+	sonido.tocar("tela", 0.8)
+	_pintar_taller()
+
+
+func _tela_posible() -> String:
+	for t: String in partida.metros:
+		if partida.puede(prenda, t):
+			return t
+	return "retazo"
+
+
+func _probar() -> void:
+	escena.persona.vestir(parte, prenda, tela)
+	escena.persona.estrenar()
+	sonido.tocar("tela", randf_range(0.95, 1.1))
+	_pintar_taller()
+
+
+func _quitar_prueba() -> void:
+	if parte >= 0 and partida.piezas[parte].is_empty():
+		escena.persona.vestir(parte)
+
+
+func _primera_libre() -> int:
+	for i in 3:
+		if partida.piezas[i].is_empty():
+			return i
+	return -1
+
+
+func _pintar_taller() -> void:
+	_cambiar(Estado.TALLER)
+	_marcador()
+	var c := _panel(1.0, -572, -14)
+	if partida.completa():
+		escena.persona.pose = Persona.Pose.POSAR
+		c.add_child(UI.texto("Atuendo listo", 44))
+		c.add_child(UI.texto("Convence a %d de 3 jurados" % partida.estrellas(), 32, Color("#23794a") if partida.gana() else UI.ROSA))
+		c.add_child(_ancho(UI.boton("¡A la pasarela!", UI.ORO, func() -> void: _clic(desfilar), 42), 460, 110))
+		c.add_child(_ancho(UI.boton("Descoser la última pieza", UI.CREMA, descoser, 28), 460, 80))
+		return
+	escena.persona.pose = Persona.Pose.QUIETO
+	var pesta := UI.fila(8)
+	for i in 3:
+		var hecho: bool = not partida.piezas[i].is_empty()
+		var f := UI.fila(0, true)
+		f.add_child(UI.texto(Reglas.PARTES[i].capitalize(), 26))
+		var nota := "cosido" if hecho else ("tela vale doble" if i == int(partida.nivel.destacada) else "")
+		if nota != "":
+			f.add_child(UI.texto(nota, 19, UI.ROSA if not hecho else Color("#23794a")))
+		pesta.add_child(_ancho(UI.tarjeta(f, i == parte, elegir_parte.bind(i), not hecho), 0, 72))
+	c.add_child(pesta)
+	var fp := UI.fila(8)
+	for p: String in partida.nivel.prendas[parte]:
+		var d: Dictionary = Reglas.PRENDAS[p]
+		var v := UI.fila(0, true)
+		var im := TextureRect.new()
+		im.texture = load("res://assets/iconos/%s.png" % p)
+		im.custom_minimum_size = Vector2(0, 88)
+		im.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		im.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		im.self_modulate = Color("#c3a6d6")
+		im.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		v.add_child(im)
+		v.add_child(UI.texto(d.nombre, 22))
+		v.add_child(UI.texto("gasta %d m" % d.metros, 19, Color(UI.TINTA, 0.8)))
+		v.add_child(UI.rasgos(d.r))
+		fp.add_child(_ancho(UI.tarjeta(v, p == prenda, elegir_prenda.bind(p)), 0, 196))
+	c.add_child(fp)
+	var ft := UI.fila(8)
+	for t: String in partida.metros.keys() + ["retazo"]:
+		var v := UI.fila(1, true)
+		var m := Panel.new()
+		m.custom_minimum_size = Vector2(0, 34)
+		m.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var e := StyleBoxTexture.new()
+		e.texture = load("res://assets/telas/%s.png" % t)
+		e.region_rect = Rect2(0, 0, 512, 128)
+		m.add_theme_stylebox_override("panel", e)
+		v.add_child(m)
+		v.add_child(UI.texto(Reglas.TELAS[t].nombre, 20))
+		v.add_child(UI.texto("sin límite" if t == "retazo" else "quedan %d m" % partida.metros[t], 18, Color(UI.TINTA, 0.8)))
+		v.add_child(UI.rasgos(Reglas.TELAS[t].r, parte == int(partida.nivel.destacada)))
+		ft.add_child(_ancho(UI.tarjeta(v, t == tela, elegir_tela.bind(t), prenda != "" and partida.puede(prenda, t)), 0, 152))
+	c.add_child(ft)
+	var fb := UI.fila(12)
+	var des := UI.boton("Descoser", UI.CREMA, descoser, 26)
+	des.disabled = partida.historial.is_empty()
+	fb.add_child(_ancho(des, 200, 78))
+	var cor := UI.boton("Cortar" if prenda != "" else "Elige una prenda", UI.ORO, func() -> void: _clic(cortar), 36)
+	cor.disabled = prenda == ""
+	fb.add_child(_ancho(cor, 420, 78))
+	c.add_child(fb)
+
+
+## Los tres jurados con lo que llevas y lo que piden. En gris claro, lo que sumaría la prenda en prueba.
+func _marcador() -> void:
+	var c := _bloque(0.0, 0.0, 24, 200)
+	c.add_child(UI.texto(partida.nivel.titulo, 34, UI.CREMA, 12))
+	var f := UI.fila(10)
+	var total := partida.total()
+	var extra: Array[int] = [0, 0, 0, 0]
+	if prenda != "" and tela != "":
+		extra = Reglas.puntos(prenda, tela, parte == int(partida.nivel.destacada))
+	for j: Array in partida.nivel.jurados:
+		var r := int(j[0])
+		var suma := total[r] + extra[r]
+		var cumple := suma >= int(j[1])
+		var p := PanelContainer.new()
+		p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		p.add_theme_stylebox_override("panel", UI.caja(Color("#d8f5dd") if cumple else UI.CREMA, 20, Color("#38a86b") if cumple else Color("#d9c5d6"), 8, 4))
+		var v := UI.fila(0, true)
+		var h := UI.fila(6)
+		h.add_child(Rasgo.new(r, 38))
+		h.add_child(UI.texto("%d / %d" % [suma, int(j[1])], 34))
+		v.add_child(h)
+		v.add_child(UI.texto(Reglas.RASGOS[r] + (" (+%d)" % extra[r] if extra[r] > 0 else ""), 22))
+		p.add_child(v)
+		f.add_child(p)
+	c.add_child(f)
+
+
+# --- Corte ---
+
+func cortar() -> void:
+	if estado != Estado.TALLER or prenda == "":
+		return
+	_cambiar(Estado.CORTE)
+	mesa.empezar(prenda, tela)
+	var b := UI.boton("Volver", UI.CREMA, func() -> void: _clic(cancelar_corte), 26)
+	b.position = Vector2(24, 40)
+	b.size = Vector2(150, 72)
+	mesa.add_child(b)
+
+
+func cancelar_corte() -> void:
+	if mesa.corte.listo():
+		return
+	_cerrar_mesa()
+	_pintar_taller()
+
+
+func _cerrar_mesa() -> void:
+	mesa.visible = false
+	for h in mesa.get_children():
+		h.queue_free()
+
+
+func _cortado(precision: int) -> void:
+	_cerrar_mesa()
+	partida.coser(prenda, tela, precision)
+	sonido.tocar("coser")
+	sonido.tocar("bien" if precision >= Reglas.CORTE_MALO else "mal")
+	escena.persona.estrenar()
+	ir_taller()
+
+
+# --- Desfile ---
+
+func desfilar() -> void:
+	if not partida.completa():
+		return
+	_cambiar(Estado.DESFILE)
+	sonido.musica("pasarela")
+	var m := escena.persona
+	m.pose = Persona.Pose.CAMINAR
+	m.position = Vector3(0, 0, -0.9)
+	escena.encuadrar(Vector3(0.9, 1.35, 3.3), Vector3(0, 0.9, -0.9))
+	_desfile = create_tween()
+	_desfile.tween_method(_caminar, -0.9, 4.6, 5.0)
+	_desfile.tween_callback(func() -> void:
+		m.pose = Persona.Pose.POSAR
+		sonido.tocar("aplauso")
+		escena.encuadrar(Vector3(0, 1.15, 9.6), Vector3(0, 0.82, 4.6)))
+	_desfile.tween_interval(1.2)
+	_desfile.tween_callback(_votar)
+	var b := UI.boton("Saltar", UI.CREMA, saltar, 26)
+	b.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	b.position = Vector2(_ui.size.x - 170, 40)
+	b.size = Vector2(146, 72)
+	_ui.add_child(b)
+
+
+func _caminar(z: float) -> void:
+	escena.persona.position.z = z
+	var lado := cos((z + 0.9) * 0.75)
+	escena.encuadrar(Vector3(1.0 * lado, 1.30, z + 4.0), Vector3(0, 0.92, z))
+
+
+func saltar() -> void:
+	if estado == Estado.DESFILE:
+		_caminar(4.6)
+		escena.encuadrar(Vector3(0, 1.15, 9.6), Vector3(0, 0.82, 4.6), true)
+		_votar()
+
+
+func _votar() -> void:
+	_cambiar(Estado.RESULTADO)
+	var total := partida.total()
+	var gana := partida.gana()
+	var ultimo := actual == niveles.size() - 1
+	if gana:
+		var ropa: Array = partida.piezas.map(func(p: Dictionary) -> Array: return [p.prenda, p.tela])
+		Progreso.ganar(actual, partida.estrellas(), [int(partida.nivel.modelo), ropa])
+	escena.encuadrar(Vector3(0, 1.0, 12.5), Vector3(0, 0.20, 4.6))
+	var c := _panel(1.0, -560, -30)
+	_desfile = create_tween()
+	for j: Array in partida.nivel.jurados:
+		var r := int(j[0])
+		var bien := total[r] >= int(j[1])
+		var f := UI.fila(12)
+		f.add_child(Rasgo.new(r, 46))
+		f.add_child(_ancho(UI.texto("%s %d (pedía %d)" % [Reglas.RASGOS[r], total[r], int(j[1])], 28), 390, 54))
+		f.add_child(_ancho(UI.texto("¡Encanta!" if bien else "Le falta", 28, Color("#23794a") if bien else UI.ROSA), 150, 54))
+		f.modulate.a = 0.0
+		c.add_child(f)
+		_desfile.tween_interval(0.35)
+		_desfile.tween_callback(sonido.tocar.bind("jurado" if bien else "mal"))
+		_desfile.tween_property(f, "modulate:a", 1.0, 0.2)
+	var fin := UI.fila(14, true)
+	fin.modulate.a = 0.0
+	fin.add_child(UI.estrellas(partida.estrellas(), 84))
+	fin.add_child(UI.texto("¡Ciudad conquistada!" if gana and ultimo else ("¡Aplausos de pie!" if gana else "El jurado bosteza"), 44))
+	var fb := UI.fila(14)
+	fb.add_child(_ancho(UI.boton("Repetir", UI.CREMA, func() -> void: _clic(abrir.bind(actual)), 30), 230, 92))
+	if gana:
+		fb.add_child(_ancho(UI.boton("Portada" if ultimo else "Siguiente", UI.ORO, func() -> void: _clic(ir_portada if ultimo else abrir.bind(actual + 1)), 36), 330, 92))
+	else:
+		fb.add_child(_ancho(UI.boton("Descoser y cambiar", UI.ORO, func() -> void: _clic(corregir), 30), 330, 92))
+	fin.add_child(fb)
+	c.add_child(fin)
+	_desfile.tween_callback(func() -> void:
+		escena.persona.pose = Persona.Pose.CELEBRAR if gana else Persona.Pose.PENA
+		if gana:
+			escena.papelitos()
+			sonido.tocar("ganar"))
+	_desfile.tween_property(fin, "modulate:a", 1.0, 0.25)
+
+
+func corregir() -> void:
+	sonido.musica("taller")
+	escena.taller()
+	descoser()
+
+
+# --- Interfaz ---
+
+func _cambiar(e: Estado) -> void:
+	estado = e
+	if _desfile:
+		_desfile.kill()
+		_desfile = null
+	for h in _ui.get_children():
+		_ui.remove_child(h)
+		h.queue_free()
+
+
+func _clic(que: Callable) -> void:
+	sonido.tocar("boton")
+	que.call()
+
+
+func _bloque(ancla_y0: float, ancla_y1: float, y0: float, y1: float) -> BoxContainer:
+	var c := UI.fila(16, true)
+	c.anchor_right = 1.0
+	c.anchor_top = ancla_y0
+	c.anchor_bottom = ancla_y1
+	c.offset_left = 18
+	c.offset_right = -18
+	c.offset_top = y0
+	c.offset_bottom = y1
+	_ui.add_child(c)
+	return c
+
+
+func _panel(ancla: float, y0: float, y1: float) -> BoxContainer:
+	var p := PanelContainer.new()
+	p.add_theme_stylebox_override("panel", UI.caja(Color("#f7e6ee"), 34, Color("#b88bb5"), 14, 5))
+	p.anchor_right = 1.0
+	p.anchor_top = ancla
+	p.anchor_bottom = ancla
+	p.offset_left = 14
+	p.offset_right = -14
+	p.offset_top = y0
+	p.offset_bottom = y1
+	_ui.add_child(p)
+	var c := UI.fila(10, true)
+	p.add_child(c)
+	return c
+
+
+func _velo() -> void:
+	var v := ColorRect.new()
+	v.color = Color("#25152fdd")
+	v.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_ui.add_child(v)
+
+
+func _ancho(c: Control, ancho: float, alto: float) -> Control:
+	c.custom_minimum_size = Vector2(ancho, alto)
+	if ancho > 0.0:
+		c.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	return c
