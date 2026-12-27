@@ -7,11 +7,13 @@ const Progreso = preload("res://src/nucleo/progreso.gd")
 const Escena = preload("escena.gd")
 const Persona = preload("persona.gd")
 const Aspecto = preload("res://src/nucleo/aspecto.gd")
+const Biblioteca = preload("res://src/biblioteca.gd")
+const Novedades = preload("res://src/novedades.gd")
 const Mesa = preload("mesa.gd")
 const Rasgo = preload("rasgo.gd")
 const Sonido = preload("sonido.gd")
 const UI = preload("ui.gd")
-enum Estado { PORTADA, CAMARIN, NIVELES, ENCARGO, TALLER, CORTE, DESFILE, RESULTADO }
+enum Estado { PORTADA, CAMARIN, GUARDAR, PERSONAJES, BIBLIOTECA, NIVELES, ENCARGO, TALLER, CORTE, DESFILE, RESULTADO }
 
 var estado := Estado.PORTADA
 var niveles: Array = []
@@ -30,6 +32,7 @@ var _desfile: Tween
 
 func _ready() -> void:
 	Progreso.cargar()
+	Biblioteca.leer()
 	niveles = JSON.parse_string(FileAccess.get_file_as_string("res://niveles.json"))
 	add_child(escena)
 	add_child(sonido)
@@ -44,6 +47,16 @@ func _ready() -> void:
 	mesa.cortado.connect(_cortado)
 	mesa.chasquido.connect(func() -> void: sonido.tocar("tijera", randf_range(0.9, 1.15)))
 	ir_portada()
+	var novedades := Novedades.new()
+	add_child(novedades)
+	novedades.hay_nueva.connect(avisar_version)
+	novedades.consultar()
+
+
+func avisar_version(version: String, enlace: String) -> void:
+	_nueva = {version = version, enlace = enlace}
+	if estado == Estado.PORTADA:
+		ir_portada()
 
 
 func _notification(que: int) -> void:
@@ -53,6 +66,8 @@ func _notification(que: int) -> void:
 				get_tree().quit()
 			Estado.CORTE:
 				cancelar_corte()
+			Estado.BIBLIOTECA, Estado.GUARDAR, Estado.PERSONAJES:
+				ver_modelo(_modelo)
 			_:
 				ir_portada()
 
@@ -66,6 +81,8 @@ func ir_portada() -> void:
 	var arriba := _bloque(0.0, 0.0, 70, 260)
 	arriba.add_child(UI.texto("La Vitrina", 104, UI.CREMA, 26))
 	arriba.add_child(UI.texto("Corta, cose y conquista la pasarela", 32, UI.ORO, 12))
+	if not _nueva.is_empty():
+		arriba.add_child(_ancho(UI.boton("Actualizar a la %s" % _nueva.version, UI.ORO, func() -> void: OS.shell_open(_nueva.enlace), 28), 400, 74))
 	var abajo := _bloque(1.0, 1.0, -330, -50)
 	abajo.add_child(_ancho(UI.boton("Jugar · Encargo %d" % (_siguiente() + 1), UI.ORO, func() -> void: _clic(abrir.bind(_siguiente())), 44), 460, 110))
 	var f := UI.fila(16)
@@ -113,16 +130,21 @@ func _siguiente() -> int:
 
 ## Por pestaña: nombre, zona que mira la cámara y rasgos que se eligen.
 const CAMARIN := [
-	["Persona", 0, ["genero", "cara", "piel", "ojos"]],
-	["Pelo", 0, ["pelo", "color_pelo", "cejas"]],
-	["Maquillaje", 0, ["labios", "sombra", "rubor", "delineado", "pestanas"]],
+	["Rostro", 0, ["genero", "cara", "piel", "rubor"]],
+	["Ojos", 0, ["ojos", "sombra", "delineado", "pestanas", "cejas"]],
+	["Labios", 0, ["labios", "acabado", "volumen"]],
+	["Peinado", 0, ["pelo"]],
+	["Color", 0, ["color_pelo", "mechas", "color_mechas"]],
 	["Manos", 2, ["unas", "guantes"]],
 	["Joyas", 0, ["lentes", "aros", "collar"]],
 	["Zapatos", 1, ["zapatos"]],
 ]
-const TITULOS := {genero = "Modelo", cara = "Cara", piel = "Piel", ojos = "Ojos", pelo = "Peinado", color_pelo = "Color de pelo", cejas = "Cejas", labios = "Labios", sombra = "Sombra de ojos", rubor = "Rubor", delineado = "Delineador", pestanas = "Pestañas", unas = "Uñas", guantes = "Guantes", lentes = "Lentes", aros = "Aros", collar = "Collar", zapatos = "Zapatos"}
+const TITULOS := {genero = "Modelo", cara = "Cara", piel = "Piel", ojos = "Ojos", pelo = "Peinado", color_pelo = "Color base", mechas = "Mechas", color_mechas = "Color de mechas", acabado = "Acabado", volumen = "Volumen", cejas = "Cejas", labios = "Color", sombra = "Sombra de ojos", rubor = "Rubor", delineado = "Delineador", pestanas = "Pestañas", unas = "Uñas", guantes = "Guantes", lentes = "Lentes", aros = "Aros", collar = "Collar", zapatos = "Zapatos"}
 var _modelo := 0
 var _pestana := 0
+var _nueva := {}  ## {version, enlace} si hay una versión publicada más nueva.
+var _entero := false
+var _vuelta: Tween
 
 
 func ir_camarin() -> void:
@@ -137,8 +159,23 @@ func ver_modelo(m: int) -> void:
 	_pintar_camarin()
 
 
+## Una vuelta completa, para ver el corte y la ropa por detrás.
+func girar_entero() -> void:
+	if _vuelta:
+		_vuelta.kill()
+	var p := escena.persona
+	_vuelta = p.create_tween()
+	_vuelta.tween_property(p, "rotation:y", p.rotation.y + TAU, 5.0).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+
+
+func alternar_entero() -> void:
+	_entero = not _entero
+	_pintar_camarin()
+
+
 func ver_pestana(p: int) -> void:
 	_pestana = p
+	_entero = false
 	_pintar_camarin()
 
 
@@ -161,20 +198,31 @@ func _guardar_aspecto(a: Dictionary) -> void:
 
 func _pintar_camarin() -> void:
 	_cambiar(Estado.CAMARIN)
-	escena.camarin(CAMARIN[_pestana][1])
+	escena.camarin(3 if _entero else CAMARIN[_pestana][1])
 	var arriba := _bloque(0.0, 0.0, 30, 190)
-	arriba.add_child(UI.texto("Camarín", 52, UI.CREMA, 16))
+	var abierto := Progreso.personaje(Progreso.abiertos[_modelo])
+	arriba.add_child(UI.texto("Camarín" if abierto.is_empty() else abierto.nombre, 48, UI.CREMA, 16))
 	var fm := UI.fila(10)
 	for m in 3:
 		fm.add_child(_ancho(UI.boton("Modelo %d" % (m + 1), UI.ORO if m == _modelo else UI.CREMA, func() -> void: _clic(ver_modelo.bind(m)), 26), 200, 68))
 	arriba.add_child(fm)
+	var lado := UI.fila(10, true)
+	lado.anchor_left = 1.0
+	lado.anchor_right = 1.0
+	lado.offset_left = -176
+	lado.offset_right = -16
+	lado.offset_top = 210
+	for b: Array in [["Girar 360°", girar_entero], ["De cerca" if _entero else "Entero", alternar_entero], ["Guardar", ir_guardar], ["Mis modelos", ir_personajes]]:
+		lado.add_child(_ancho(UI.boton(b[0], UI.CREMA, func() -> void: _clic(b[1]), 22), 160, 62))
+	_ui.add_child(lado)
 	var c := _panel(1.0, -590, -14)
 	for grupo in 2:
 		var fp := UI.fila(8)
-		for p in range(grupo * 3, grupo * 3 + 3):
-			fp.add_child(_ancho(UI.boton(CAMARIN[p][0], UI.ROSA.lightened(0.45) if p == _pestana else UI.CREMA, func() -> void: _clic(ver_pestana.bind(p)), 24), 212, 52))
+		for p in range(grupo * 4, grupo * 4 + 4):
+			fp.add_child(_ancho(UI.boton(CAMARIN[p][0], UI.ROSA.lightened(0.45) if p == _pestana else UI.CREMA, func() -> void: _clic(ver_pestana.bind(p)), 24), 158, 52))
 		c.add_child(fp)
 	var a: Dictionary = Progreso.modelos[_modelo]
+	var filas := _lista(c)
 	for rasgo: String in CAMARIN[_pestana][2]:
 		var fr := UI.fila(8)
 		var t := UI.texto(TITULOS[rasgo], 22)
@@ -184,7 +232,7 @@ func _pintar_camarin() -> void:
 		fr.add_child(t)
 		var op := _opciones(rasgo, a)
 		var g := GridContainer.new()
-		g.columns = 3 if op.size() > 4 and op[0][1] is String else op.size()
+		g.columns = 3 if op.size() > 4 and op[0][1] is String else (ceili(op.size() / 2.0) if op.size() > 9 else op.size())
 		g.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		g.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		for sep: String in ["h_separation", "v_separation"]:
@@ -193,47 +241,235 @@ func _pintar_camarin() -> void:
 			var elegida: bool = a[rasgo] == o[0]
 			var accion := func() -> void: _clic(elegir_rasgo.bind(rasgo, o[0]))
 			var b := UI.muestra(o[1], elegida, accion) if o[1] is Color else UI.boton(o[1], UI.ORO if elegida else UI.CREMA, accion, 22)
-			b.name = "%s_%s" % [rasgo, o[0]]
+			b.name = ("%s_%s" % [rasgo, o[0]]).validate_node_name()
+			b.mouse_filter = Control.MOUSE_FILTER_PASS
 			b.custom_minimum_size = Vector2(0, 54)
 			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			g.add_child(b)
 		fr.add_child(g)
-		c.add_child(fr)
-	var aire := Control.new()
-	aire.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	aire.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	c.add_child(aire)
+		filas.add_child(fr)
 	var fb := UI.fila(12)
-	fb.add_child(_ancho(UI.boton("Al azar", UI.CREMA, func() -> void: _clic(al_azar), 28), 230, 74))
-	fb.add_child(_ancho(UI.boton("Listo", UI.ORO, func() -> void: _clic(ir_portada), 34), 380, 74))
+	fb.add_child(_ancho(UI.boton("Al azar", UI.CREMA, func() -> void: _clic(al_azar), 26), 170, 74))
+	fb.add_child(_ancho(UI.boton("Biblioteca", UI.CREMA, func() -> void: _clic(ir_biblioteca), 26), 210, 74))
+	fb.add_child(_ancho(UI.boton("Listo", UI.ORO, func() -> void: _clic(ir_portada), 34), 240, 74))
 	c.add_child(fb)
 
 
-## Lista de [valor, texto o color] de un rasgo.
+## Lista de [valor, texto o color] de un rasgo: lo del juego y después lo de la biblioteca.
 func _opciones(rasgo: String, a: Dictionary) -> Array:
-	var colores := {piel = Aspecto.MUESTRA_PIEL, ojos = Aspecto.MUESTRA_OJOS, color_pelo = Aspecto.COLOR_PELO, labios = Aspecto.LABIOS, sombra = Aspecto.SOMBRA, rubor = Aspecto.RUBOR, unas = Aspecto.UNAS}
-	var textos := {genero = ["Mujer", "Hombre"], lentes = ["No", "Redondos", "De marco"], zapatos = ["Botines", "Bajos" if a.genero == Aspecto.MUJER else "Zapatos"]}
+	var textos := {genero = ["Mujer", "Hombre"], mechas = ["No", "Balayage", "Rayitos", "Frontal"], acabado = ["Mate", "Satinado", "Brillo"], volumen = ["Natural", "Medio", "Lleno"], lentes = ["No", "Redondos", "De marco"], zapatos = ["Botines", "Bajos" if a.genero == Aspecto.MUJER else "Zapatos"]}
 	var out := []
 	if rasgo == "pelo":
-		for p: String in Aspecto.PELOS[a.genero]:
-			out.append([p, Aspecto.PELOS[a.genero][p]])
+		for p: String in Aspecto.pelos[a.genero]:
+			out.append([p, Aspecto.pelos[a.genero][p]])
+		out.append([Aspecto.SIN_PELO, "Rapado"])
 		return out
+	var paleta := Aspecto.paleta(rasgo)
 	for i in int(Aspecto.OPCIONES[rasgo]):
-		if colores.has(rasgo):
-			var col: Color = colores[rasgo][i]
-			out.append([i, Color(col, 1.0) if col.a > 0.0 else col])
+		if not paleta.is_empty():
+			out.append([i, Color(paleta[i], 1.0) if paleta[i].a > 0.0 else paleta[i]])
 		elif textos.has(rasgo):
 			out.append([i, textos[rasgo][i]])
 		elif int(Aspecto.OPCIONES[rasgo]) == 2:
 			out.append([i, ["No", "Sí"][i]])
 		else:
 			out.append([i, str(i + 1)])
+	for c: String in Aspecto.colores.get(rasgo, []):
+		out.append([c, Color(Color(c), 1.0)])
+	if rasgo == "lentes":
+		for p: String in Aspecto.lentes[a.genero]:
+			out.append([p, Aspecto.lentes[a.genero][p]])
 	return out
+
+
+# --- Personajes guardados ---
+
+func ir_guardar() -> void:
+	_cambiar(Estado.GUARDAR)
+	escena.camarin(3)
+	var p := Progreso.personaje(Progreso.abiertos[_modelo])
+	var c := _panel(0.0, 40, 330)  # Arriba, para que el teclado del teléfono no lo tape.
+	c.add_child(UI.texto("Guardar personaje", 38))
+	var campo := LineEdit.new()
+	campo.name = "nombre"
+	campo.text = p.get("nombre", "")
+	campo.placeholder_text = "Nombre"
+	campo.max_length = 24
+	campo.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	campo.add_theme_font_size_override("font_size", 32)
+	campo.add_theme_color_override("font_color", UI.TINTA)
+	campo.add_theme_color_override("font_placeholder_color", Color(UI.TINTA, 0.5))
+	campo.add_theme_color_override("caret_color", UI.TINTA)
+	for e: String in ["normal", "focus"]:
+		campo.add_theme_stylebox_override(e, UI.caja(Color.WHITE, 18, UI.ROSA, 10, 3))
+	c.add_child(_ancho(campo, 560, 70))
+	var f := UI.fila(12)
+	f.add_child(_ancho(UI.boton("Seguir después", UI.CREMA, func() -> void: _clic(guardar_personaje.bind(campo, false)), 26), 280, 78))
+	f.add_child(_ancho(UI.boton("Terminado", UI.ORO, func() -> void: _clic(guardar_personaje.bind(campo, true)), 30), 280, 78))
+	c.add_child(f)
+	var fb := UI.fila(12)
+	if not p.is_empty():
+		fb.add_child(_ancho(UI.boton("Guardar como nuevo", UI.CREMA, func() -> void: _clic(guardar_nuevo.bind(campo)), 22), 280, 56))
+	fb.add_child(_ancho(UI.boton("Cancelar", UI.CREMA, func() -> void: _clic(_pintar_camarin), 22), 280, 56))
+	c.add_child(fb)
+
+
+func guardar_personaje(campo: LineEdit, listo: bool) -> void:
+	if Progreso.guardar_personaje(_modelo, campo.text, listo):
+		ir_personajes()
+	else:
+		campo.text = ""
+		campo.placeholder_text = "No caben más: elimina alguno"
+
+
+func guardar_nuevo(campo: LineEdit) -> void:
+	Progreso.abiertos[_modelo] = ""
+	guardar_personaje(campo, false)
+
+
+func ir_personajes(por_borrar := "") -> void:
+	_cambiar(Estado.PERSONAJES)
+	_velo()
+	var c := _bloque(0.0, 1.0, 40, -30)
+	c.add_child(UI.texto("Mis modelos", 56, UI.CREMA, 16))
+	c.add_child(UI.texto("Al abrir uno, queda como Modelo %d" % (_modelo + 1), 24, UI.ORO))
+	var filas := _lista(c)
+	if Progreso.personajes.is_empty():
+		filas.add_child(UI.texto("Aún no guardas ninguno", 28, UI.CREMA))
+	for p: Dictionary in Progreso.personajes:
+		var seguro: bool = p.id == por_borrar
+		var h := _fila_lista(filas, p.nombre, "Terminado" if p.listo else "En borrador", Color("#23794a") if p.listo else UI.ROSA)
+		h.add_child(_ancho(UI.boton("Usar" if p.listo else "Seguir", UI.ORO, func() -> void: _clic(abrir_personaje.bind(p.id)), 24), 130, 64))
+		h.add_child(_ancho(UI.boton("¿Seguro?" if seguro else "Eliminar", UI.ROSA.lightened(0.45) if seguro else Color("#eadbe6"), func() -> void: _clic(borrar_personaje.bind(p.id) if seguro else ir_personajes.bind(p.id)), 22), 140, 64))
+	_guardar_rollo(filas, por_borrar != "")
+	c.add_child(_ancho(UI.boton("Volver", UI.CREMA, func() -> void: _clic(ver_modelo.bind(_modelo)), 28), 260, 84))
+
+
+func abrir_personaje(id: String) -> void:
+	Progreso.abrir_personaje(id, _modelo)
+	ver_modelo(_modelo)
+
+
+func borrar_personaje(id: String) -> void:
+	Progreso.borrar_personaje(id)
+	ir_personajes()
+
+
+## Fila clara con título y detalle; devuelve la caja donde van los botones.
+func _fila_lista(en: Control, titulo: String, detalle: String, tono := UI.TINTA) -> BoxContainer:
+	var p := PanelContainer.new()
+	p.mouse_filter = Control.MOUSE_FILTER_PASS
+	p.add_theme_stylebox_override("panel", UI.caja(UI.CREMA, 20, Color("#d9c5d6"), 10, 3))
+	var h := UI.fila(10)
+	var v := UI.fila(0, true)
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for t: Array in [[titulo, 28, UI.TINTA], [detalle, 19, tono]]:
+		var l := UI.texto(t[0], t[1], t[2])
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		l.clip_text = true
+		v.add_child(l)
+	h.add_child(v)
+	p.add_child(h)
+	en.add_child(p)
+	return h
+
+
+var _rollo := 0
+
+
+## Al pedir confirmación, la lista no debe saltar al principio.
+func _guardar_rollo(filas: Control, mantener: bool) -> void:
+	var r: ScrollContainer = filas.get_parent()
+	var y := _rollo if mantener else 0
+	r.ready.connect(func() -> void: r.set_deferred("scroll_vertical", y))
+	r.set_deferred("scroll_vertical", y)
+	r.get_v_scroll_bar().value_changed.connect(func(x: float) -> void: _rollo = int(x))
+
+
+# --- Biblioteca ---
+
+var _aviso := ""
+
+
+func ir_biblioteca() -> void:
+	_aviso = ""
+	_pintar_biblioteca()
+
+
+func _pintar_biblioteca(por_borrar := "") -> void:
+	_cambiar(Estado.BIBLIOTECA)
+	_velo()
+	var c := _bloque(0.0, 1.0, 40, -30)
+	c.add_child(UI.texto("Biblioteca", 56, UI.CREMA, 16))
+	var nota := UI.texto(_aviso if _aviso != "" else "%d paquetes. Cada uno es un archivo .zip" % Biblioteca.fichas.size(), 24, UI.ORO)
+	nota.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	c.add_child(nota)
+	var filas := _lista(c)
+	for id: String in Biblioteca.fichas:
+		var f: Dictionary = Biblioteca.fichas[id]
+		var h := _fila_lista(filas, f.nombre, "%s · %s · %s" % [Biblioteca.TIPOS[f.tipo], "del juego" if f.propio else "cargado", f.licencia])
+		var seguro := id == por_borrar
+		var b := UI.boton("¿Seguro?" if seguro else "Eliminar", UI.ROSA.lightened(0.45) if seguro else Color("#eadbe6"), func() -> void: _clic(eliminar_paquete.bind(id) if seguro else _pintar_biblioteca.bind(id)), 24)
+		b.name = "quitar_" + id
+		b.mouse_filter = Control.MOUSE_FILTER_PASS
+		b.custom_minimum_size = Vector2(160, 64)
+		h.add_child(b)
+	_guardar_rollo(filas, por_borrar != "")
+	var fb := UI.fila(12)
+	fb.add_child(_ancho(UI.boton("Cargar…", UI.ORO, func() -> void: _clic(_elegir_archivos), 30), 230, 84))
+	var rep := UI.boton("Reponer", UI.CREMA, func() -> void: _clic(reponer_paquetes), 28)
+	rep.disabled = Progreso.quitados.is_empty()
+	fb.add_child(_ancho(rep, 200, 84))
+	fb.add_child(_ancho(UI.boton("Volver", UI.CREMA, func() -> void: _clic(ver_modelo.bind(_modelo)), 28), 200, 84))
+	c.add_child(fb)
+
+
+func _elegir_archivos() -> void:
+	var d := FileDialog.new()
+	d.file_mode = FileDialog.FILE_MODE_OPEN_FILES
+	d.access = FileDialog.ACCESS_FILESYSTEM
+	d.use_native_dialog = true
+	d.title = "Elige uno o más paquetes"
+	d.filters = PackedStringArray(["*.zip ; Paquetes de La Vitrina"])
+	d.files_selected.connect(cargar_paquetes)
+	d.visibility_changed.connect(func() -> void:
+		if not d.visible:
+			d.queue_free())
+	add_child(d)
+	d.popup_centered(Vector2i(680, 900))
+
+
+func cargar_paquetes(rutas: PackedStringArray) -> void:
+	var bien := 0
+	var mal := PackedStringArray()
+	for r in rutas:
+		var error := Biblioteca.instalar(r)
+		if error == "":
+			bien += 1
+		else:
+			mal.append("%s: %s" % [r.get_file(), error])
+	_aviso = "Cargados: %d" % bien + ("" if mal.is_empty() else ". No sirvió " + "; ".join(mal))
+	_pintar_biblioteca()
+
+
+func eliminar_paquete(id: String) -> void:
+	var nombre: String = Biblioteca.fichas[id].nombre
+	Biblioteca.eliminar(id)
+	_aviso = "Se eliminó «%s»" % nombre
+	_pintar_biblioteca()
+
+
+func reponer_paquetes() -> void:
+	Biblioteca.reponer()
+	_aviso = "Volvieron los paquetes del juego"
+	_pintar_biblioteca()
 
 
 ## Arrastrar el dedo gira a la persona.
 func _unhandled_input(e: InputEvent) -> void:
-	if estado == Estado.CAMARIN and e is InputEventMouseMotion and e.button_mask & MOUSE_BUTTON_MASK_LEFT:
+	if estado in [Estado.CAMARIN, Estado.TALLER, Estado.GUARDAR] and e is InputEventMouseMotion and e.button_mask & MOUSE_BUTTON_MASK_LEFT:
+		if _vuelta:
+			_vuelta.kill()
 		escena.persona.rotation.y += e.relative.x * 0.009
 
 
@@ -589,6 +825,19 @@ func _panel(ancla: float, y0: float, y1: float) -> BoxContainer:
 	var c := UI.fila(10, true)
 	p.add_child(c)
 	return c
+
+
+## Columna que se desliza cuando no cabe.
+func _lista(en: Control) -> BoxContainer:
+	var r := ScrollContainer.new()
+	r.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	r.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	en.add_child(r)
+	var f := UI.fila(10, true)
+	f.alignment = BoxContainer.ALIGNMENT_BEGIN
+	f.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	r.add_child(f)
+	return f
 
 
 func _velo() -> void:

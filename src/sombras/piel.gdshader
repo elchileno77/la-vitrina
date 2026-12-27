@@ -4,6 +4,7 @@ uniform sampler2D piel : source_color, filter_linear_mipmap_anisotropic;
 uniform sampler2D maquillaje;  // R labios, G sombra de ojos, B rubor
 uniform sampler2D detalle;     // R uñas, G delineado, B cuero cabelludo
 uniform vec4 labios : source_color = vec4(0.0);
+uniform float acabado = 0.5;    // 0 mate, 1 brillo
 uniform vec4 sombra : source_color = vec4(0.0);
 uniform vec4 rubor : source_color = vec4(0.0);
 uniform vec4 unas : source_color = vec4(0.0);
@@ -28,6 +29,6 @@ void fragment() {
 	ALBEDO = c * vec3(mix(0.55, 1.0, s), mix(0.38, 1.0, s), mix(0.34, 1.0, s));
 	float b = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
 	EMISSION = c * vec3(0.16, 0.06, 0.04) * b;
-	ROUGHNESS = mix(mix(0.52, 0.30, q.r * labios.a), 0.18, smoothstep(0.3, 0.6, d.r) * unas.a);
-	SPECULAR = 0.42;
+	ROUGHNESS = mix(mix(0.52, mix(0.75, 0.10, acabado), smoothstep(0.15, 0.75, q.r) * max(labios.a, acabado * 0.7)), 0.18, smoothstep(0.3, 0.6, d.r) * unas.a);
+	SPECULAR = mix(0.42, mix(0.2, 0.75, acabado), smoothstep(0.15, 0.75, q.r));
 }

@@ -34,11 +34,11 @@ for g in sys.argv[2:] or ("mujer", "hombre"):
     P = pickle.load(open(AJ / (g + ".pkl"), "rb"))["piezas"]
     for n, p in P.items():
         t = p["tex"]
-        if n.startswith("pelo"): cabello(t["diffuseTexture"], f"{n}.png" if n != "pelo_afro" or g == "mujer" else f"{n}.png", 1024, .5)
+        if n.startswith("pelo"): d = O.parents[1] / "build/peinados" / n[5:]; d.mkdir(parents=True, exist_ok=True); cabello(t["diffuseTexture"], d / "hebras.png", 1024, .5)
         elif n.startswith(("ceja", "pestana")): cabello(t["diffuseTexture"], f"{n}_{g}.png" if n[0] == "c" else f"{n}.png", 512, .55)
         elif n in ("camisa", "chaqueta", "sueter", "pantalon", "short", "falda", "sombrero", "polera"): costura(t, f"{n}_{g}", n in ("camisa", "falda", "polera"))
         elif n.startswith(("zapato", "lentes", "guantes")):
             q = n if n[:3] in ("len", "gua") else f"{n}_{g}"; a = abrir(t["diffuseTexture"], "RGBA", 512); (a if a.getextrema()[3][0] < 250 else a.convert("RGB")).save(O / f"{q}.png", optimize=True)
             if n[0] == "z" and "normalmapTexture" in t: abrir(t["normalmapTexture"], "RGB", 512).save(O / f"{q}_n.png", optimize=True)
-for i, n in enumerate(("brown", "green", "blue", "grey")): abrir(S / f"eyes/materials/{n}_eye.png", "RGB", 512).save(O / f"ojos_{i}.png", optimize=True)
+for i, n in enumerate(("brown", "green", "blue", "grey", "brownlight", "bluegreen", "deepblue", "ice")): abrir(S / f"eyes/materials/{n}_eye.png", "RGB", 512).save(O / f"ojos_{i}.png", optimize=True)
 print("TEXTURAS", len(list(O.glob("*.*g"))), round(sum(f.stat().st_size for f in O.glob("*.*g")) / 1e6, 1), "MB")

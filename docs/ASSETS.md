@@ -17,7 +17,7 @@ Las bases externas son **CC0** (MakeHuman Community, <https://files.makehumancom
 | Falda, sombrero, guantes | `toigo_long_full_skirt`, `fedora01`, `toigo_gloves_medium` |
 | Zapatos | `toigo_ankle_boots_*`, `toigo_ballet_flats`, `shoes04` |
 | Lentes | `toigo_round_glasses_leopard`, `spamrakuen_tbm_glasses_frames_01` |
-| Peinados | `long01`, `ponytail01`, `braid01`, `bob01`, `bob02`, `short01` a `short04`, `afro01`, `toigo_curled_under_bob_with_bangs` |
+| Peinados | `long01`, `ponytail01`, `braid01`, `bob01`, `short01` a `short04`, `afro01`, `toigo_blunt_bob`, `toigo_blunt_bob_with_bangs`, `toigo_inverted_bob`, `faydaen_hair_1` |
 | Ojos, cejas y pestañas | `high-poly`, `eyebrow0xx`, `eyelashes01` a `04` |
 
 **Cuidado:** dentro de esos mismos paquetes hay piezas que declaran otra licencia (CC-BY o AGPL). Antes de sumar una, revisar la línea `license` de su `.mhclo`. MPFB, que ajusta las piezas, es GPL: se usa como herramienta y no va en el juego.
@@ -31,7 +31,7 @@ Con los paquetes descomprimidos en `$I/x/<paquete>/` (`I=~/.cache/la-vitrina-ins
 1. `BLENDER_USER_RESOURCES=<perfil> blender -b --python-exit-code 1 -P tools/blender/ajustar.py -- mujer $I $I/ajuste`: cuerpo, caras y piezas a la medida.
 2. `blender -b --factory-startup --python-exit-code 1 -P tools/blender/vestir.py -- mujer $I/ajuste`: caída de la tela, dobladillos, sombra propia y exportación. Tarda unos 15 minutos; cada prenda queda guardada y `solo=falda,capa` rehace solo esas.
 3. `blender -b --factory-startup -P tools/blender/mascaras.py -- mujer $I/ajuste`: máscaras de maquillaje y uñas.
-4. `python3 tools/blender/texturas.py $I` y luego `python3 tools/importar.py`.
+4. `python3 tools/blender/texturas.py $I`, `python3 tools/empacar.py` (arma `biblioteca/*.zip`) y luego `python3 tools/importar.py`.
 5. `blender -b --factory-startup -P tools/blender/modelos.py -- escenario iconos`.
 
 Los pasos 1 a 3 se repiten con `hombre`. `tools/blender/humano/` es una copia de las utilidades de Patagonia Viva.

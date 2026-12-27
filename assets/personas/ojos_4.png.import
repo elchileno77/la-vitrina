@@ -2,9 +2,9 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c8ns10xjkf3mu"
-path.s3tc="res://.godot/imported/pelo_cola.png-8114b9eaca9ca39ef34328b571a58be9.s3tc.ctex"
-path.etc2="res://.godot/imported/pelo_cola.png-8114b9eaca9ca39ef34328b571a58be9.etc2.ctex"
+uid="uid://cb6oepp1w484c"
+path.s3tc="res://.godot/imported/ojos_4.png-fb560022dbd8e9c7a91b07f4bcec4d39.s3tc.ctex"
+path.etc2="res://.godot/imported/ojos_4.png-fb560022dbd8e9c7a91b07f4bcec4d39.etc2.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
@@ -12,8 +12,8 @@ metadata={
 
 [deps]
 
-source_file="res://assets/personas/pelo_cola.png"
-dest_files=["res://.godot/imported/pelo_cola.png-8114b9eaca9ca39ef34328b571a58be9.s3tc.ctex", "res://.godot/imported/pelo_cola.png-8114b9eaca9ca39ef34328b571a58be9.etc2.ctex"]
+source_file="res://assets/personas/ojos_4.png"
+dest_files=["res://.godot/imported/ojos_4.png-fb560022dbd8e9c7a91b07f4bcec4d39.s3tc.ctex", "res://.godot/imported/ojos_4.png-fb560022dbd8e9c7a91b07f4bcec4d39.etc2.ctex"]
 
 [params]
 

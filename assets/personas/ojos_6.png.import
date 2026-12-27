@@ -2,9 +2,9 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://d2ab5t58ed3u6"
-path.s3tc="res://.godot/imported/pelo_chasquilla.png-27f16db2c2d7a7b4d9e22535e1e3dac7.s3tc.ctex"
-path.etc2="res://.godot/imported/pelo_chasquilla.png-27f16db2c2d7a7b4d9e22535e1e3dac7.etc2.ctex"
+uid="uid://ds4tbcd2puxjk"
+path.s3tc="res://.godot/imported/ojos_6.png-d1a9c1a88a2a02c0c81b0258db029cbb.s3tc.ctex"
+path.etc2="res://.godot/imported/ojos_6.png-d1a9c1a88a2a02c0c81b0258db029cbb.etc2.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
@@ -12,8 +12,8 @@ metadata={
 
 [deps]
 
-source_file="res://assets/personas/pelo_chasquilla.png"
-dest_files=["res://.godot/imported/pelo_chasquilla.png-27f16db2c2d7a7b4d9e22535e1e3dac7.s3tc.ctex", "res://.godot/imported/pelo_chasquilla.png-27f16db2c2d7a7b4d9e22535e1e3dac7.etc2.ctex"]
+source_file="res://assets/personas/ojos_6.png"
+dest_files=["res://.godot/imported/ojos_6.png-d1a9c1a88a2a02c0c81b0258db029cbb.s3tc.ctex", "res://.godot/imported/ojos_6.png-d1a9c1a88a2a02c0c81b0258db029cbb.etc2.ctex"]
 
 [params]
 

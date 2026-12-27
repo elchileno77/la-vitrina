@@ -3,6 +3,7 @@ extends Node3D
 ## Mira a +Z y pisa en Y = 0.
 
 const Aspecto = preload("res://src/nucleo/aspecto.gd")
+const Biblioteca = preload("res://src/biblioteca.gd")
 const MODELOS := ["res://assets/modelos/mujer.glb", "res://assets/modelos/hombre.glb"]
 const DIR := "res://assets/personas/"
 enum Pose { QUIETO, CAMINAR, POSAR, CELEBRAR, PENA }
@@ -22,6 +23,7 @@ var _mallas := {}
 var _hueso := {}
 var _giros := {}  ## Gesto actual por hueso, en ejes del cuerpo (euler).
 var _caido := {}  ## Giro que baja cada brazo desde la pose en que se hizo la ropa.
+var _dedos := {}  ## Dedos relajados y juntos, calculados una vez por cuerpo.
 var _t := 0.0
 var _salto := 0.0
 var _tela_puesta: Array = ["", "", ""]
@@ -47,23 +49,51 @@ func arreglar(como: Dictionary) -> void:
 	_piel.set_shader_parameter("claridad", [0.88, 0.95, 0.95, 1.3][aspecto.piel])
 	_piel.set_shader_parameter("maquillaje", load(DIR + "maquillaje_%s.png" % g))
 	_piel.set_shader_parameter("detalle", load(DIR + "detalle_%s.png" % g))
-	_piel.set_shader_parameter("labios", Aspecto.LABIOS[aspecto.labios])
-	_piel.set_shader_parameter("sombra", Aspecto.SOMBRA[aspecto.sombra])
-	_piel.set_shader_parameter("rubor", Aspecto.RUBOR[aspecto.rubor])
-	_piel.set_shader_parameter("unas", Aspecto.UNAS[aspecto.unas])
+	_piel.set_shader_parameter("labios", Aspecto.color("labios", aspecto.labios))
+	_piel.set_shader_parameter("acabado", 0.5 * aspecto.acabado)
+	_piel.set_shader_parameter("sombra", Aspecto.color("sombra", aspecto.sombra))
+	_piel.set_shader_parameter("rubor", Aspecto.color("rubor", aspecto.rubor))
+	_piel.set_shader_parameter("unas", Aspecto.color("unas", aspecto.unas))
 	_piel.set_shader_parameter("delineado", 0.9 * aspecto.delineado)
-	var tinte: Color = Aspecto.COLOR_PELO[aspecto.color_pelo]
+	var tinte: Color = Aspecto.color("color_pelo", aspecto.color_pelo)
 	_piel.set_shader_parameter("cabello", Color(tinte.darkened(0.25), 0.75))
 	_pelo.set_shader_parameter("color", tinte)
-	_pelo.set_shader_parameter("hebras", load(DIR + "pelo_%s.png" % aspecto.pelo))
+	_pelo.set_shader_parameter("color2", Aspecto.color("color_mechas", aspecto.color_mechas))
+	_pelo.set_shader_parameter("mechas", aspecto.mechas)
+	_poner_paquete("pelo_", aspecto.pelo)
+	_poner_paquete("extra_", aspecto.lentes if aspecto.lentes is String else "")
+	if _mallas.has("pelo_" + aspecto.pelo):
+		_pelo.set_shader_parameter("largo", _mallas.cabeza.mesh.get_aabb().end.y - _mallas["pelo_" + aspecto.pelo].mesh.get_aabb().position.y)
+		_pelo.set_shader_parameter("hebras", Biblioteca.textura(aspecto.pelo))
 	for n: String in _mallas:
 		var m: MeshInstance3D = _mallas[n]
 		if n.begins_with("ceja"):
 			m.set_surface_override_material(0, _vello(DIR + "%s_%s.png" % [n, g], tinte.darkened(0.45)))
 		for c in m.get_blend_shape_count():
-			m.set_blend_shape_value(c, 1.0 if c + 1 == int(aspecto.cara) else 0.0)
+			var clave := String((m.mesh as ArrayMesh).get_blend_shape_name(c))
+			m.set_blend_shape_value(c, 0.15 * aspecto.volumen if clave == "labios" else float(clave == "cara%d" % aspecto.cara))
 	(_mallas.ojos as MeshInstance3D).set_surface_override_material(0, _liso(DIR + "ojos_%d.png" % aspecto.ojos, 0.10))
 	_mostrar()
+
+
+## Cuelga del esqueleto la malla de un paquete de la biblioteca y suelta la anterior del mismo tipo.
+func _poner_paquete(prefijo: String, id: String) -> void:
+	for n: String in _mallas.keys():
+		if n.begins_with(prefijo) and n != prefijo + id:
+			_mallas[n].queue_free()
+			_mallas.erase(n)
+	if id == "" or id == Aspecto.SIN_PELO or _mallas.has(prefijo + id):
+		return
+	var m := Biblioteca.malla(id, aspecto.genero)
+	if m == null:
+		return
+	_esq.add_child(m)
+	m.skeleton = NodePath("..")
+	m.extra_cull_margin = 1.0
+	_mallas[prefijo + id] = m
+	var mat: Material = _pelo if prefijo == "pelo_" else Biblioteca.material(id)
+	for s in m.mesh.get_surface_count():
+		m.set_surface_override_material(s, mat)
 
 
 func _cargar() -> void:
@@ -88,10 +118,32 @@ func _cargar() -> void:
 		var d := _reposo(l + "ForeArm").origin - _reposo(l + "Arm").origin
 		var meta := BRAZO_CAIDO * Vector3(signf(d.x), 1, 1)
 		_caido[l] = Quaternion(d.normalized(), meta.normalized())
+	_relajar_manos()
 	for p in 3:
 		if puesto[p] != "":
 			_poner_tela(puesto[p], _tela_puesta[p])
 	_animar(1.0)
+
+
+## La mano viene abierta, como la necesita el modelado. Aquí se juntan los dedos y se curvan, más hacia el meñique.
+func _relajar_manos() -> void:
+	_dedos.clear()
+	for l: String in ["Left", "Right"]:
+		var mano := _reposo(l + "Hand").origin
+		var palma := (_reposo(l + "HandIndex1").origin - mano).cross(_reposo(l + "HandPinky1").origin - mano).normalized()
+		palma *= signf((_reposo(l + "HandThumb3").origin - mano).dot(palma))
+		var medio := (_reposo(l + "HandMiddle2").origin - _reposo(l + "HandMiddle1").origin).normalized()
+		var curva := {Index = [0.12, 0.26, 0.16], Middle = [0.22, 0.34, 0.20], Ring = [0.30, 0.40, 0.24], Pinky = [0.34, 0.42, 0.26], Thumb = [0.10, 0.12, 0.16]}
+		for d: String in curva:
+			var eje := (_reposo(l + "Hand%s2" % d).origin - _reposo(l + "Hand%s1" % d).origin).normalized()
+			var juntar := eje.signed_angle_to(medio, palma) * (0.38 if d == "Thumb" else 0.85)
+			for k in 3:
+				var giro := Basis(eje.cross(palma).normalized(), curva[d][k])
+				if k == 0:
+					giro = Basis(palma, juntar) * giro
+				_dedos[l + "Hand%s%d" % [d, k + 1]] = giro
+		# Mano más chica en ella; los dedos heredan la escala.
+		_esq.set_bone_pose_scale(_hueso[l + "Hand"], Vector3.ONE * (0.92 if aspecto.genero == Aspecto.MUJER else 0.97))
 
 
 func _reposo(hueso: String) -> Transform3D:
@@ -219,7 +271,9 @@ func _mostrar() -> void:
 		ver.append("piernas")
 	if aspecto.zapatos == 1 and aspecto.genero == Aspecto.MUJER:
 		ver.append("pies")
-	if aspecto.lentes > 0:
+	if aspecto.lentes is String:
+		ver.append("extra_" + aspecto.lentes)
+	elif aspecto.lentes > 0:
 		ver.append("lentes%d" % aspecto.lentes)
 	if aspecto.aros:
 		ver.append("aros")
@@ -332,7 +386,7 @@ func _animar(k: float) -> void:
 		var rep := _esq.get_bone_global_rest(i).basis.orthonormalized()
 		var p := _esq.get_bone_parent(i)
 		var base := _esq.get_bone_global_rest(p).basis.orthonormalized() if p >= 0 else Basis.IDENTITY
-		var giro := Basis.from_euler(_giros[h])
+		var giro: Basis = _dedos.get(h, Basis.from_euler(_giros[h]))
 		for l: String in _caido:
 			var q := Basis(_caido[l] as Quaternion)
 			if h == l + "Arm":

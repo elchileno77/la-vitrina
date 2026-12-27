@@ -7,7 +7,10 @@ Juego de modas en 3D vertical para celular: eliges prenda y tela, cortas el mold
 `godot --path .` (la primera vez: `godot --headless --path . --import`).
 
 - **Encargos:** 20, cada uno con lo que pide el jurado. Gana quien convence a dos de tres.
-- **Camarín:** cada una de las tres personas puede ser mujer u hombre, con 4 caras, 4 pieles, 6 peinados, 9 colores de pelo, 4 cejas, 4 pestañas, 4 colores de ojos, labios, sombra, rubor, delineador, uñas, lentes, aros, collar, guantes y zapatos. Arrastrar el dedo la gira. Queda guardado.
+- **Camarín:** cada una de las tres personas puede ser mujer u hombre, con 4 caras, 4 pieles, 12 cortes de mujer u 8 de hombre, 16 colores de pelo con mechas (balayage, rayitos o frontales), 8 colores de ojos, 14 de labios con acabado y volumen, sombra, rubor, delineador, cejas, pestañas, uñas, lentes, aros, collar, guantes y zapatos. Se gira arrastrando el dedo o con «Girar 360°».
+- **Mis modelos:** cada personaje se guarda con nombre, terminado o en borrador, y se retoma cuando se quiera.
+- **Biblioteca:** los cortes, lentes y colores son paquetes .zip que se cargan (uno o varios) y se eliminan desde el juego. Formato en `docs/BIBLIOTECA.md`.
+- **Versión nueva:** al abrir, el juego consulta las publicaciones de GitHub y ofrece «Actualizar». No envía datos de la persona.
 
 ## Dónde está cada cosa
 
@@ -27,6 +30,8 @@ Juego de modas en 3D vertical para celular: eliges prenda y tela, cortas el mold
 ## Exportar
 
     godot --headless --path . --export-release Linux build/linux/la-vitrina.x86_64
-    godot --headless --path . --export-debug Android build/la-vitrina.apk
+    godot --headless --path . --export-release Android build/la-vitrina.apk   # con las variables de firma
 
-El APK es de prueba. Antes de publicar hay que cambiar `com.example.lavitrina` y firmarlo con una clave propia.
+`tools/exportar.sh` hace las dos y firma el APK. La clave vive en `~/.config/la-vitrina/`, fuera del repositorio: **respáldala**. Si se pierde, nadie podrá actualizar sin desinstalar y perder su avance.
+
+Para publicar: subir `config/version` en `project.godot`, `version/name` y `version/code` en `export_presets.cfg`, y correr `tools/exportar.sh` y `tools/publicar.sh`.

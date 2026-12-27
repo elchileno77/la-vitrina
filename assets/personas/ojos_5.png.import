@@ -2,9 +2,9 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dwpgoobi1yjwe"
-path.s3tc="res://.godot/imported/pelo_melena.png-a3d83c3875cae0f84cd3642f0910339c.s3tc.ctex"
-path.etc2="res://.godot/imported/pelo_melena.png-a3d83c3875cae0f84cd3642f0910339c.etc2.ctex"
+uid="uid://clsm5ip6o1xfs"
+path.s3tc="res://.godot/imported/ojos_5.png-d4d553e0d085cbed23b1f9ca3d701e7f.s3tc.ctex"
+path.etc2="res://.godot/imported/ojos_5.png-d4d553e0d085cbed23b1f9ca3d701e7f.etc2.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
@@ -12,8 +12,8 @@ metadata={
 
 [deps]
 
-source_file="res://assets/personas/pelo_melena.png"
-dest_files=["res://.godot/imported/pelo_melena.png-a3d83c3875cae0f84cd3642f0910339c.s3tc.ctex", "res://.godot/imported/pelo_melena.png-a3d83c3875cae0f84cd3642f0910339c.etc2.ctex"]
+source_file="res://assets/personas/ojos_5.png"
+dest_files=["res://.godot/imported/ojos_5.png-d4d553e0d085cbed23b1f9ca3d701e7f.s3tc.ctex", "res://.godot/imported/ojos_5.png-d4d553e0d085cbed23b1f9ca3d701e7f.etc2.ctex"]
 
 [params]
 

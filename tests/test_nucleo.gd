@@ -17,6 +17,8 @@ func ok(cond: bool, que: String) -> void:
 
 
 func _initialize() -> void:
+	_novedades()
+	load("res://src/biblioteca.gd").leer()
 	var niveles: Array = JSON.parse_string(FileAccess.get_file_as_string("res://niveles.json"))
 	ok(niveles.size() == 20, "20 niveles")
 	for n in niveles.size():
@@ -81,10 +83,12 @@ func _aspecto() -> void:
 		ok(Aspecto.sanar({cara = 99, piel = "x", pelo = "nada", ojos = 2.0}, m).ojos == 2, "corrige un aspecto dañado")
 		ok(Aspecto.sanar({cara = 99, pelo = "nada"}, m) == Aspecto.INICIALES[m], "lo inválido vuelve al inicial")
 	var h := Aspecto.sanar({genero = 1, pelo = "trenza"}, 0)
-	ok(Aspecto.PELOS[1].has(h.pelo), "al cambiar de modelo, el peinado existe")
-	for n: String in ["labios", "sombra", "rubor", "unas", "color_pelo", "piel", "ojos"]:
-		var lista: Array = {labios = Aspecto.LABIOS, sombra = Aspecto.SOMBRA, rubor = Aspecto.RUBOR, unas = Aspecto.UNAS, color_pelo = Aspecto.COLOR_PELO, piel = Aspecto.MUESTRA_PIEL, ojos = Aspecto.MUESTRA_OJOS}[n]
-		ok(lista.size() == Aspecto.OPCIONES[n], "hay un color por opción de %s" % n)
+	ok(Aspecto.pelos[1].has(h.pelo), "al cambiar de modelo, el peinado existe")
+	for n: String in ["labios", "sombra", "rubor", "unas", "color_pelo", "color_mechas", "piel", "ojos"]:
+		ok(Aspecto.paleta(n).size() == Aspecto.OPCIONES[n], "hay un color por opción de %s" % n)
+	for i in 50:
+		var a := Aspecto.al_azar(0)
+		ok(Aspecto.sanar(a, 0) == a, "al azar siempre es válido")
 
 
 func _progreso() -> void:
@@ -104,3 +108,13 @@ func _progreso() -> void:
 	ok(Progreso.modelos[1].cara == 3, "guarda el aspecto")
 	ok(Progreso.estrellas == [3] and Progreso.vitrina.size() == 2, "guarda y recupera")
 	DirAccess.remove_absolute(Progreso.ruta)
+
+
+func _novedades() -> void:
+	var N := load("res://src/novedades.gd")
+	ok(N.es_mayor("0.10.0", "0.9.9") and not N.es_mayor("0.2.0", "0.2.0") and not N.es_mayor("0.1.9", "0.2.0") and not N.es_mayor("beta", "0.2.0"), "compara versiones")
+	var bueno: String = N.DESCARGAS + "v9.0.0/la-vitrina.apk"
+	ok(N.revisar({tag_name = "v9.0.0", assets = [{browser_download_url = bueno}]}, "0.2.0", ".apk").get("enlace") == bueno, "avisa la versión nueva")
+	ok(N.revisar({tag_name = "v9.0.0", assets = [{browser_download_url = "https://otro.sitio/x.apk"}]}, "0.2.0", ".apk").is_empty(), "no abre enlaces ajenos")
+	for malo: Variant in [null, [], {}, {tag_name = 3, assets = []}, {tag_name = "v9.0.0", assets = "x"}, {tag_name = "v9.0.0", assets = []}]:
+		ok(N.revisar(malo, "0.2.0", ".apk").is_empty(), "respuesta rara no rompe nada")

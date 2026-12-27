@@ -124,7 +124,7 @@ func _iluminar(espejo: bool) -> void:
 	_foco.light_energy = 0.12 if espejo else 0.40
 
 
-## Camarín: zona 0 cara, 1 pies, 2 manos.
+## Camarín: zona 0 cara, 1 pies, 3 cuerpo entero, 2 manos.
 func camarin(zona: int) -> void:
 	var y := persona.alto_cara()
 	persona.position = Vector3.ZERO
@@ -132,6 +132,8 @@ func camarin(zona: int) -> void:
 	match zona:
 		0:
 			encuadrar(Vector3(0, y - 0.02, 1.45), Vector3(0, y - 0.155, 0))
+		3:
+			encuadrar(Vector3(0, 1.0, 7.9), Vector3(0, 0.20, 0))
 		1:
 			encuadrar(Vector3(0.7, 0.75, 2.5), Vector3(0, -0.10, 0))
 		2:

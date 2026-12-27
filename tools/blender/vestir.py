@@ -232,8 +232,16 @@ def accesorios():
             d = np.array([math.sin(h), -math.cos(h), 0]); z = cue - .022 - .040 * max(0, math.cos(h)) + .030 * max(0, -math.cos(h)); o = np.array([0, at("Neck")[1], z]) + d * .35; hit = SUP.ray(o, -d, 1); q = (hit[0] if hit else o - d * .28) + d * .0035; L.append(np.stack([q[0] + d[0] * np.cos(g[::8]) * .0013, q[1] + d[1] * np.cos(g[::8]) * .0013, q[2] + np.sin(g[::8]) * .0013], 1))
         q = np.mean(L[0], 0) + [0, -.003, -.010]; dije = tubo([np.stack([np.cos(g[::4]) * r, 0 * g[::4] + y, np.sin(g[::4]) * r * 1.35], 1) + q for r, y in ((.001, .003), (.0065, .002), (.0065, -.001), (.001, -.004))], peso("Spine2"), 12)
         SAL["collar"] = unir([con(tubo(L, lambda co: SUP.weights(co), 6), "oro"), con(dije, "oro")]); log("joyas")
-    if quiero("guantes"): SAL["guantes"] = unir([con(acabado(pieza("guantes")), "cuero")])
+    if quiero("guantes"): SAL["guantes"] = unir([con(acabado(afinar_dedos(pieza("guantes"))), "cuero")])
 
+def afinar_dedos(m):
+    """Adelgaza los dedos de la mujer hacia el eje de cada hueso, sin cambiar su largo."""
+    if not mujer: return m
+    for l in ("Left", "Right"):
+        for d in ("Thumb", "Index", "Middle", "Ring", "Pinky"):
+            for k in (1, 2, 3):
+                n = f"{l}Hand{d}{k}"; a = at(n); b = at(f"{l}Hand{d}{k + 1}") if k < 3 else B.tips[f"{l}Hand{d}"]; e = unit(b - a); w = m.w[:, INDEX[n]]; r = m.co - a; r = r - (r @ e)[:, None] * e; m.co = m.co - r * (.17 * w)[:, None]
+    return m
 def persona():
     """Cabeza con cuatro caras, brazos, manos, piernas, pies y una malla base opaca. No hay torso desnudo en el modelo."""
     b = cuerpo; f = b.faces; c = face_mean(b, b.co); br = face_mean(b, b.w[:, ARM].sum(1)[:, None])[:, 0]; pecho = at("Spine2")[2] + .02 if False else cue - .085
@@ -241,7 +249,7 @@ def persona():
     for s in ("Left", "Right"): d = unit(at(s + "Hand") - at(s + "ForeArm")); mano |= ((c - at(s + "Hand")) @ d > -.012) & (br > .9) & (np.sign(c[:, 0]) == np.sign(d[0]))
     muslo = cad - .08; zona = dict(cabeza=(c[:, 2] > pecho) & (br < .5), manos=mano, brazos=(br >= .5) & ~mano, pies=c[:, 2] < tob + .02, piernas=(c[:, 2] < muslo) & (c[:, 2] >= tob + .02) & (br < .5))
     for n, z in zona.items():
-        m = b.keep(z); m.nor = SUP.n[m.origin]; m.col = np.ones(len(m.co))
+        m = b.keep(z); m = afinar_dedos(m) if n == "manos" else m; m.nor = SUP.n[m.origin]; m.col = np.ones(len(m.co))
         if n == "cabeza": ao = occlusion(m, 18, .03, [cuerpo]); m.col = np.clip(.45 + .6 * ao, 0, 1); m.claves = [k[:NB][m.origin] for k in CARAS]
         m.uv = [np.concatenate([u, u], 1) for u in m.uv]; m.mats = ["piel"] * len(m.faces); SAL[n] = m
     # Base opaca: torso siempre puesto; las piernas cortas solo se ven cuando todavía no hay prenda de abajo.
@@ -258,7 +266,7 @@ def persona():
                 k = np.array([not (u[:, 0].mean() > .84 and u[:, 1].mean() < .16) for u in m.uv]); q = m.keep(k); q.claves = [c[q.origin] for c in m.claves]; m = q
             m.w = peso("Head")(m.co); m.mat = "ojos" if n == "ojos" else ("lente" if n.startswith("lentes") else "pestana" if n[0] == "p" else "ceja"); k = m.claves; m = unir([m]); m.claves = k; SAL[n] = m
         elif n.startswith("pelo"):
-            m = pieza(n)
+            m = peinar(n[5:], pieza(n))
             if len(m.faces) < 2700: m = subdivide(m)
             n2 = unit(unit(m.co - cen_cabeza()) * .8 + m.normals()); m.nor = n2; m.col = np.clip(.35 + .72 * occlusion(m, 10, .03, [cuerpo]), 0, 1); m.mat = "pelo"; r = m.co - [0, cen_cabeza()[1], top]; m.uv = [np.concatenate([u[:, :2], r[list(f)][:, [2, 1]] * [1, 1]], 1) for f, u in zip(m.faces, m.uv)]; SAL[n] = unir([m])      # UV2: alto y fondo, para esconder el pelo bajo un gorro
         elif n.startswith("zapato"): SAL[n] = unir([con(acabado(pieza(n)), "cuero")])
@@ -266,13 +274,33 @@ def persona():
     lab = B.groups["lips"][:NB][SAL["cabeza"].origin] > .5; nuevas = []
     for k in SAL["cabeza"].claves:
         c = k[lab][np.argmax(k[lab][:, 0])]; d = np.min([np.linalg.norm(k - c * [q, 1, 1], axis=1) for q in (1, -1)], axis=0); e = np.exp(-(d / .013) ** 2); nuevas.append(k + np.stack([np.sign(k[:, 0]) * e * .0012, 0 * e, e * .0034], 1))
-    SAL["cabeza"].claves = nuevas; SAL["cabeza"].co = nuevas[0]
+    SAL["cabeza"].claves = nuevas; SAL["cabeza"].co = nuevas[0]; SAL["cabeza"].labios = nuevas[0] + D["labios"][:NB][SAL["cabeza"].origin]
     for i in range(4):
-        m = SAL[f"ceja{i}"]; m.claves = [k + np.stack([0 * k[:, 0], 0 * k[:, 0], .0042 * (1 - smoothstep(.012, .042, np.abs(k[:, 0])))], 1) for k in m.claves]; m.co = m.claves[0]
+        m = SAL[f"ceja{i}"]; m.claves = [k + np.stack([0 * k[:, 0], 0 * k[:, 0], .0012 * (1 - smoothstep(.012, .042, np.abs(k[:, 0])))], 1) for k in m.claves]; m.co = m.claves[0]
     log("persona")
+def peinar(n, m):
+    """Cortes modernos hechos a partir de las mallas CC0: largo, ondas, asimetría, moño y degradado."""
+    men = at("Head")[2] - .012; x, y, z = m.co.T; piso = z.min()      # altura del mentón, aprox.
+    def estirar(baja, zona=1.):
+        t = np.clip((men + .03 - m.co[:, 2]) / max(men + .03 - piso, 1e-3), 0, 1); m.co[:, 2] -= baja * t * t * zona
+    if n == "lob": estirar(.115); m.co[:, 1] -= .010 * smoothstep(men, cue - .05, m.co[:, 2]) * (m.co[:, 1] < at("Head")[1])
+    if n == "bob": estirar(-.040)
+    if n == "asimetrico": estirar(.125, smoothstep(-.02, .06, x)); estirar(-.055, 1 - smoothstep(-.06, -.02, x))
+    if n == "ondas":
+        c = cen_cabeza(); a = np.arctan2(y - c[1], x); k = 1 - smoothstep(top - .26, top - .10, z); r = unit(np.stack([x, y - c[1], 0 * x], 1)); t = np.stack([-r[:, 1], r[:, 0], 0 * x], 1)
+        f = z * 2 * np.pi / .105 + 2.2 * np.sin(a * 3); m.co = m.co + r * (.014 * k * np.sin(f) + .014 * k)[:, None] + t * (.012 * k * np.cos(f))[:, None]
+    if n == "mono":
+        T = trozos(m); alta = [q for q in T if q.co[:, 2].min() > men - .09]      # sin los mechones de la cola
+        base = merge(alta); c = cen_cabeza() + [0, .072, .098]; s = np.linspace(0, 1, 150); pz = [base]; g = np.linspace(0, 2 * np.pi, 14, endpoint=False)
+        eje = unit(np.array([0, .62, .78])); u = np.array([1., 0, 0]); v = np.cross(eje, u); an = []; q = s * 2 * np.pi * 3.2; R = .040 * (1 - s * .62); h = -.012 + .046 * s; cam = c + (np.cos(q) * R)[:, None] * u + (np.sin(q) * R)[:, None] * v + h[:, None] * eje; ta = unit(np.gradient(cam, axis=0))
+        for p, d, e in zip(cam, ta, s): o = unit(p - c - eje * ((p - c) @ eje)); b = np.cross(d, o); w = .019 * (1 - .35 * e) * min(1, (1 - e) * 12 + .15); an.append(p + (np.cos(g) * w)[:, None] * o + (np.sin(g) * w)[:, None] * b)
+        r = tubo(np.array(an), peso("Head"), 14, True); L_ = max(q[:, 1].max() for q in r.uv); r.uv = [np.stack([.015 + .13 * np.abs((q[:, 0] / (14 * np.linalg.norm(np.diff(an[0], axis=0), axis=1).mean())) * 2 - 1), .06 + .12 * np.abs((q[:, 1] / L_ * 8) % 2 - 1)], 1) for q in r.uv]; pz.append(r); m = merge(pz)
+    if n == "degradado": f = face_mean(m, m.co); m = m.keep(f[:, 2] > top - .062 - .10 * np.clip(f[:, 1] - cen_cabeza()[1], -.05, .10) * -1)
+    if n in ("largo", "ondas", "lob", "capas"): b = m.co[:, 2] < cue + .03; q, nn, _, _ = SUP.nearest(m.co); d = ((m.co - q) * nn).sum(1); m.co = m.co + nn * (np.clip(.022 - d, 0, .05) * b)[:, None]
+    return m
 def cen_cabeza(): return np.array([0, at("Head")[1] - .01, top - .10])
 
-def exportar():
+def exportar(SAL, f):
     for o in list(bpy.data.objects): bpy.data.objects.remove(o, do_unlink=True)
     ar = bpy.data.armatures.new("Esqueleto"); ob = bpy.data.objects.new("Esqueleto", ar); bpy.context.scene.collection.objects.link(ob); bpy.context.view_layer.objects.active = ob; bpy.ops.object.mode_set(mode="EDIT")
     for i, n in enumerate(NAMES): e = ar.edit_bones.new(n); e.head = B.J[i]; e.tail = B.J[i] + [0, .04, 0]; e.parent = ar.edit_bones[NAMES[PARENT[i]]] if PARENT[i] >= 0 else None
@@ -294,11 +322,17 @@ def exportar():
         if hasattr(m, "claves"):
             o.shape_key_add(name="Basis")
             for k in range(1, 4): s = o.shape_key_add(name=f"cara{k}"); s.data.foreach_set("co", m.claves[k].astype(np.float32).ravel()); s.value = 0
+            if hasattr(m, "labios"): s = o.shape_key_add(name="labios"); s.data.foreach_set("co", m.labios.astype(np.float32).ravel()); s.value = 0
         o.parent = ob; o.modifiers.new("a", "ARMATURE").object = ob; tr = sum(len(f) - 2 for f in m.faces); tot += tr; print("  ", n, tr, nom)
-    f = RAIZ / "assets/modelos" / f"{G}.glb"
     bpy.ops.export_scene.gltf(filepath=str(f), export_format="GLB", export_animations=False, export_yup=True, export_vertex_color="ACTIVE", export_all_vertex_colors=False, export_morph_normal=True, export_materials="EXPORT", export_image_format="NONE")
     log("exportado", f.name, round(f.stat().st_size / 1e6, 1), "MB", tot, "triángulos")
 
 # Con solo=a,b se rehacen esos grupos; el resto sale de lo ya guardado.
 if quiero("persona"): persona()
-arriba(); abajo(); accesorios(); cerrar(); exportar(); print("VESTIR LISTO")
+arriba(); abajo(); accesorios(); cerrar(); 
+# El cuerpo va sin pelo; cada corte sale aparte, para la biblioteca (tools/empacar.py).
+DEST = next((pathlib.Path(a[4:]) for a in A if a.startswith("sal=")), RAIZ / "assets/modelos")
+exportar({k: v for k, v in SAL.items() if not k.startswith("pelo_")}, DEST / f"{G}.glb")
+for k, v in SAL.items():
+    if k.startswith("pelo_"): d = RAIZ / "build/peinados" / k[5:]; d.mkdir(parents=True, exist_ok=True); exportar({k: v}, d / f"{G}.glb")
+print("VESTIR LISTO")
